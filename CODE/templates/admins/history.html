@@ -1,0 +1,434 @@
+{% extends 'admins/adminbase.html' %}
+
+{% block title %}All Scan History — VulnDetect Pro Admin{% endblock %}
+{% block page_title %}Scan History{% endblock %}
+{% block scan_count %}{{ scans|length }}{% endblock %}
+
+{% block extra_css %}
+<style>
+/* ══════════════════════════════════════
+   SCAN HISTORY PAGE
+══════════════════════════════════════ */
+
+/* ── PAGE HEADER ──────────────────────── */
+.page-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 1rem;
+  margin-bottom: 2rem;
+}
+
+.page-header-left h2 {
+  font-family: var(--head);
+  font-size: clamp(1.1rem, 2.5vw, 1.5rem);
+  font-weight: 700;
+  color: var(--w);
+  letter-spacing: -0.01em;
+  margin-bottom: 5px;
+  display: flex; align-items: center; gap: 10px;
+}
+.page-header-left h2 span { color: var(--yel); }
+.page-header-left p {
+  font-family: var(--mono);
+  font-size: 0.66rem; color: var(--w3); letter-spacing: 0.08em;
+}
+.page-header-left p strong { color: var(--yel); }
+
+/* ── SUMMARY STATS ROW ────────────────── */
+.stats-row {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 1px;
+  background: var(--line2);
+  border: 1px solid var(--line2);
+  margin-bottom: 2rem;
+}
+
+.stat-box {
+  background: var(--bg2);
+  padding: 1.2rem 1.4rem;
+  transition: background 0.2s;
+  position: relative; overflow: hidden;
+}
+.stat-box::before {
+  content: '';
+  position: absolute; top: 0; left: 0; right: 0; height: 2px;
+  background: transparent; transition: background 0.2s;
+}
+.stat-box:hover { background: var(--bg3); }
+.stat-box:hover::before { background: var(--yel); }
+
+.stat-val {
+  font-family: var(--head);
+  font-size: 1.6rem; font-weight: 700;
+  line-height: 1; margin-bottom: 6px;
+  letter-spacing: -0.02em;
+}
+.stat-label {
+  font-family: var(--mono);
+  font-size: 0.58rem; color: var(--w3);
+  text-transform: uppercase; letter-spacing: 0.16em;
+}
+
+/* ── TABLE WRAPPER ────────────────────── */
+.table-wrap {
+  background: var(--bg2);
+  border: 1px solid var(--line2);
+  overflow: hidden;
+  position: relative;
+}
+.table-wrap::before {
+  content: '';
+  position: absolute; top: 0; left: 0; right: 0; height: 2px;
+  background: linear-gradient(90deg, transparent, var(--yel), var(--ora), transparent);
+  opacity: 0.4;
+}
+
+/* Table scroll on small screens */
+.table-scroll { overflow-x: auto; }
+
+/* ── TABLE ────────────────────────────── */
+.h-table {
+  width: 100%;
+  border-collapse: collapse;
+  min-width: 860px;
+}
+
+.h-table thead tr {
+  background: var(--bg3);
+  border-bottom: 1px solid var(--line2);
+}
+
+.h-table th {
+  font-family: var(--mono);
+  font-size: 0.6rem; font-weight: 700;
+  letter-spacing: 0.18em; text-transform: uppercase;
+  color: var(--yel);
+  padding: 12px 16px; text-align: left;
+  white-space: nowrap;
+}
+
+.h-table td {
+  padding: 13px 16px;
+  border-bottom: 1px solid var(--line);
+  vertical-align: middle;
+  transition: background 0.15s;
+}
+
+.h-table tbody tr:last-child td { border-bottom: none; }
+.h-table tbody tr:hover td { background: rgba(255,214,0,0.025); }
+
+/* cell types */
+.cell-user {
+  font-family: var(--mono);
+  font-size: 0.8rem; font-weight: 700;
+  color: var(--yel);
+}
+
+.cell-target-domain {
+  font-family: var(--mono);
+  font-size: 0.82rem; color: var(--w);
+  margin-bottom: 3px;
+}
+.cell-target-url {
+  font-family: var(--mono);
+  font-size: 0.68rem; color: var(--w3);
+  letter-spacing: 0.03em;
+}
+
+.cell-date {
+  font-family: var(--mono);
+  font-size: 0.72rem; color: var(--w3);
+  line-height: 1.8;
+}
+
+.cell-vulns {
+  font-family: var(--head);
+  font-size: 0.95rem; font-weight: 700;
+  color: var(--cy);
+}
+
+/* ── STATUS PILLS ─────────────────────── */
+.status-pill {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 3px 10px;
+  font-family: var(--mono); font-size: 0.6rem; font-weight: 700;
+  letter-spacing: 0.12em; text-transform: uppercase;
+  border: 1px solid;
+}
+.sp-completed { color: var(--g);   border-color: rgba(13,255,110,0.35); background: rgba(13,255,110,0.06); }
+.sp-scanning  { color: var(--yel); border-color: rgba(255,214,0,0.35);  background: rgba(255,214,0,0.06);  }
+.sp-failed    { color: var(--red); border-color: rgba(255,26,60,0.35);  background: rgba(255,26,60,0.06);  }
+.sp-pending   { color: var(--w3);  border-color: var(--line3);          background: var(--bg3);            }
+
+/* scanning pulse dot */
+.scan-dot {
+  width: 6px; height: 6px;
+  background: var(--yel); border-radius: 50%;
+  animation: blink 1.4s step-end infinite;
+}
+
+/* ── RISK LEVEL BADGES ────────────────── */
+.risk-badge {
+  font-family: var(--mono); font-size: 0.6rem; font-weight: 700;
+  letter-spacing: 0.14em; text-transform: uppercase;
+  padding: 3px 10px; border: 1px solid;
+}
+.risk-critical { color: var(--red); border-color: rgba(255,26,60,0.4);  background: rgba(255,26,60,0.08);  }
+.risk-high     { color: var(--ora); border-color: rgba(255,107,53,0.4); background: rgba(255,107,53,0.08); }
+.risk-medium   { color: var(--yel); border-color: rgba(255,214,0,0.4);  background: rgba(255,214,0,0.08);  }
+.risk-low      { color: var(--g);   border-color: rgba(13,255,110,0.35);background: rgba(13,255,110,0.06); }
+
+/* ── RISK SCORE BAR ───────────────────── */
+.score-wrap {
+  display: flex; align-items: center; gap: 9px;
+}
+.score-bar-bg {
+  flex: 1; height: 4px;
+  background: var(--line2); min-width: 50px;
+}
+.score-bar-fill { height: 100%; }
+.score-val {
+  font-family: var(--mono); font-size: 0.75rem; color: var(--w2);
+  min-width: 24px; text-align: right;
+}
+
+/* ── VIEW BUTTON ──────────────────────── */
+.view-btn {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 5px 14px;
+  font-family: var(--head); font-size: 0.65rem; font-weight: 600;
+  letter-spacing: 0.1em; text-transform: uppercase;
+  color: var(--yel); border: 1px solid rgba(255,214,0,0.35);
+  background: rgba(255,214,0,0.05);
+  text-decoration: none; transition: all 0.18s;
+  clip-path: polygon(0 0, calc(100% - 5px) 0, 100% 5px, 100% 100%, 0 100%);
+}
+.view-btn:hover {
+  background: rgba(255,214,0,0.1);
+  border-color: rgba(255,214,0,0.6);
+  box-shadow: 0 0 14px rgba(255,214,0,0.15);
+}
+
+/* ── EMPTY STATE ──────────────────────── */
+.empty-state {
+  padding: 5rem 2rem;
+  text-align: center;
+}
+.empty-icon {
+  width: 64px; height: 64px; margin: 0 auto 1.5rem;
+  border: 1px solid var(--line2);
+  background: var(--bg3);
+  display: flex; align-items: center; justify-content: center;
+  clip-path: polygon(50% 0%,100% 25%,100% 75%,50% 100%,0% 75%,0% 25%);
+}
+.empty-state h3 {
+  font-family: var(--head);
+  font-size: 0.95rem; font-weight: 700;
+  color: var(--yel); letter-spacing: 0.06em; margin-bottom: 8px;
+}
+.empty-state p {
+  font-family: var(--mono);
+  font-size: 0.75rem; color: var(--w3); letter-spacing: 0.06em;
+}
+
+/* responsive */
+@media(max-width: 900px) {
+  .stats-row { grid-template-columns: repeat(2,1fr); }
+}
+@media(max-width: 540px) {
+  .stats-row { grid-template-columns: 1fr 1fr; }
+  .page-header { flex-direction: column; }
+}
+</style>
+{% endblock extra_css %}
+
+
+{% block admin_content %}
+
+<!-- ── PAGE HEADER ───────────────────── -->
+<div class="page-header">
+  <div class="page-header-left">
+    <div class="a-kicker">All Users</div>
+    <h2>
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--yel)" stroke-width="2.5">
+        <circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>
+      </svg>
+      All User <span>Scan History</span>
+    </h2>
+    <p>
+      Total records across all users —
+      <strong>{{ scans|length }} scan{{ scans|length|pluralize }}</strong>
+    </p>
+  </div>
+</div>
+
+<!-- ── SUMMARY STATS ─────────────────── -->
+<div class="stats-row">
+
+  <div class="stat-box">
+    <div class="stat-val" style="color:var(--yel)">{{ scans|length }}</div>
+    <div class="stat-label">Total Scans</div>
+  </div>
+
+  <div class="stat-box">
+    <div class="stat-val" style="color:var(--g)">
+      {{ scans|dictsortreversed:"status" }}
+      {{ completed_count|default:"—" }}
+    </div>
+    <div class="stat-label">Completed</div>
+  </div>
+
+  <div class="stat-box">
+    <div class="stat-val" style="color:var(--red)">{{ critical_count|default:"—" }}</div>
+    <div class="stat-label">Critical Finds</div>
+  </div>
+
+  <div class="stat-box">
+    <div class="stat-val" style="color:var(--cy)">{{ total_vulns|default:"—" }}</div>
+    <div class="stat-label">Total Vulns</div>
+  </div>
+
+</div>
+
+<!-- ── TABLE ─────────────────────────── -->
+{% if scans %}
+<div class="table-wrap">
+  <div class="table-scroll">
+    <table class="h-table">
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>Username</th>
+          <th>Target</th>
+          <th>Status</th>
+          <th>Risk Level</th>
+          <th>Risk Score</th>
+          <th>Vulns</th>
+          <th>Scanned</th>
+          <th>Report</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for scan in scans %}
+        <tr>
+
+          <!-- Row number -->
+          <td>
+            <span style="font-family:var(--mono);font-size:0.7rem;color:var(--w3);">
+              {{ forloop.counter }}
+            </span>
+          </td>
+
+          <!-- Username -->
+          <td>
+            <div class="cell-user">{{ scan.user.username|default:"Unknown" }}</div>
+          </td>
+
+          <!-- Target -->
+          <td>
+            <div class="cell-target-domain">{{ scan.target_domain }}</div>
+            <div class="cell-target-url">{{ scan.target_url|truncatechars:42 }}</div>
+          </td>
+
+          <!-- Status -->
+          <td>
+            <span class="status-pill sp-{{ scan.status }}">
+              {% if scan.status == 'scanning' %}
+              <span class="scan-dot"></span>
+              {% endif %}
+              {{ scan.status|upper }}
+            </span>
+          </td>
+
+          <!-- Risk Level -->
+          <td>
+            {% if scan.risk_level %}
+            <span class="risk-badge
+              {% if scan.risk_level == 'CRITICAL' %}risk-critical
+              {% elif scan.risk_level == 'HIGH' %}risk-high
+              {% elif scan.risk_level == 'MEDIUM' %}risk-medium
+              {% else %}risk-low{% endif %}">
+              {{ scan.risk_level }}
+            </span>
+            {% else %}
+            <span style="font-family:var(--mono);font-size:0.72rem;color:var(--w3);">—</span>
+            {% endif %}
+          </td>
+
+          <!-- Risk Score bar -->
+          <td>
+            {% if scan.risk_score %}
+            <div class="score-wrap">
+              <div class="score-bar-bg">
+                <div class="score-bar-fill" style="
+                  width: {{ scan.risk_score }}%;
+                  background:
+                    {% if scan.risk_level == 'CRITICAL' %}var(--red)
+                    {% elif scan.risk_level == 'HIGH' %}var(--ora)
+                    {% elif scan.risk_level == 'MEDIUM' %}var(--yel)
+                    {% else %}var(--g){% endif %};
+                "></div>
+              </div>
+              <span class="score-val">{{ scan.risk_score }}</span>
+            </div>
+            {% else %}
+            <span style="font-family:var(--mono);font-size:0.72rem;color:var(--w3);">—</span>
+            {% endif %}
+          </td>
+
+          <!-- Vuln count -->
+          <td>
+            <span class="cell-vulns">{{ scan.vulnerability_count|default:"0" }}</span>
+          </td>
+
+          <!-- Date -->
+          <td>
+            <div class="cell-date">
+              {{ scan.created_at|date:"d M Y" }}<br>
+              {{ scan.created_at|date:"H:i" }}
+            </div>
+          </td>
+
+          <!-- Report link -->
+          <td>
+            {% if scan.status == 'completed' %}
+            <a href="{% url 'scan_report' scan.id %}" class="view-btn">
+              <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                <polyline points="14 2 14 8 20 8"/>
+              </svg>
+              View
+            </a>
+            {% else %}
+            <span style="font-family:var(--mono);font-size:0.72rem;color:var(--w3);">—</span>
+            {% endif %}
+          </td>
+
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{% else %}
+
+<!-- ── EMPTY STATE ────────────────────── -->
+<div class="table-wrap">
+  <div class="empty-state">
+    <div class="empty-icon">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="var(--yel)" stroke-width="2">
+        <circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/>
+      </svg>
+    </div>
+    <h3>NO SCAN RECORDS</h3>
+    <p>No vulnerability scans have been performed by any user yet.</p>
+  </div>
+</div>
+
+{% endif %}
+
+{% endblock admin_content %}

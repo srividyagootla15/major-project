@@ -1,0 +1,667 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>{% block title %}Admin Panel — VulnDetect Pro{% endblock %}</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@300;400;500;600;700&family=Fira+Code:wght@300;400;500;700&family=Syne:wght@400;700;800&display=swap" rel="stylesheet">
+{% block extra_css %}{% endblock %}
+<style>
+/* ════════════════════════════════════════
+   DESIGN TOKENS
+════════════════════════════════════════ */
+:root {
+  --bg:   #060609;
+  --bg2:  #0a0a10;
+  --bg3:  #0f0f18;
+  --bg4:  #13131f;
+  --line: #1a1a2e;
+  --line2:#22223a;
+  --line3:#2e2e50;
+
+  --g:    #0dff6e;
+  --g3:   #a3ffca;
+  --cy:   #00e5ff;
+  --red:  #ff1a3c;
+  --ora:  #ff6b35;
+  --yel:  #ffd600;   /* admin accent */
+
+  --w:    #f0f0ff;
+  --w2:   #7a7a9a;
+  --w3:   #3a3a5a;
+
+  --mono: 'Fira Code', monospace;
+  --head: 'Chakra Petch', sans-serif;
+  --body: 'Syne', sans-serif;
+}
+
+/* ════════════════════════════════════════
+   RESET & BASE
+════════════════════════════════════════ */
+*, *::before, *::after { margin:0; padding:0; box-sizing:border-box; }
+html { scroll-behavior: smooth; }
+
+body {
+  background: var(--bg);
+  color: var(--w);
+  font-family: var(--body);
+  font-size: 15px;
+  line-height: 1.65;
+  overflow-x: hidden;
+  cursor: crosshair;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+a { color: var(--yel); text-decoration: none; }
+main { flex: 1; }
+
+/* Grid overlay */
+body::before {
+  content: '';
+  position: fixed; inset: 0; z-index: 0; pointer-events: none;
+  background-image:
+    linear-gradient(var(--line) 1px, transparent 1px),
+    linear-gradient(90deg, var(--line) 1px, transparent 1px);
+  background-size: 60px 60px;
+  opacity: 0.4;
+}
+
+/* Scanlines */
+body::after {
+  content: '';
+  position: fixed; inset: 0; z-index: 0; pointer-events: none;
+  background: repeating-linear-gradient(
+    0deg, transparent, transparent 2px,
+    rgba(0,0,0,0.04) 2px, rgba(0,0,0,0.04) 4px
+  );
+}
+
+* { position: relative; z-index: 1; }
+body::before, body::after { z-index: 0; }
+
+/* ════════════════════════════════════════
+   CUSTOM CURSOR
+════════════════════════════════════════ */
+.cursor-ring {
+  width: 28px; height: 28px;
+  border: 1px solid var(--yel);
+  border-radius: 50%;
+  position: fixed; top: 0; left: 0;
+  pointer-events: none; z-index: 9999;
+  transform: translate(-50%,-50%);
+  mix-blend-mode: difference;
+  transition: opacity 0.3s;
+}
+
+/* blinking dot */
+.dot-live {
+  width: 6px; height: 6px;
+  background: var(--yel);
+  border-radius: 50%; flex-shrink: 0;
+  animation: blink 1.6s step-end infinite;
+}
+.dot-live.green { background: var(--g); box-shadow: 0 0 6px var(--g); }
+@keyframes blink { 0%,100%{opacity:1} 50%{opacity:0} }
+
+/* ════════════════════════════════════════
+   TOP NAVBAR  (admin-specific)
+════════════════════════════════════════ */
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 2.5rem;
+  height: 64px;
+  background: rgba(6,6,9,0.97);
+  backdrop-filter: blur(24px);
+  border-bottom: 1px solid var(--line2);
+  position: sticky; top: 0; z-index: 900;
+  gap: 1rem;
+}
+
+/* amber glow edge */
+.topbar::after {
+  content: '';
+  position: absolute; bottom: -1px; left: 0; right: 0; height: 1px;
+  background: linear-gradient(90deg, transparent, var(--yel) 35%, var(--ora) 65%, transparent);
+  opacity: 0.35; z-index: 2;
+}
+
+/* Brand */
+.nav-brand {
+  display: flex; align-items: center; gap: 12px;
+  font-family: var(--head);
+  font-size: 1rem; font-weight: 700;
+  letter-spacing: 0.07em; color: var(--w);
+  text-decoration: none; white-space: nowrap; flex-shrink: 0;
+}
+
+.nav-shield {
+  width: 36px; height: 36px;
+  border: 1px solid rgba(255,214,0,0.45);
+  background: rgba(255,214,0,0.07);
+  display: flex; align-items: center; justify-content: center;
+  clip-path: polygon(50% 0%,100% 20%,100% 80%,50% 100%,0% 80%,0% 20%);
+  flex-shrink: 0;
+}
+
+.brand-name { color: var(--w); }
+.brand-sub  { color: var(--yel); }
+
+/* Admin badge */
+.admin-badge {
+  font-family: var(--mono);
+  font-size: 0.52rem; font-weight: 700;
+  letter-spacing: 0.16em; text-transform: uppercase;
+  color: var(--yel);
+  border: 1px solid rgba(255,214,0,0.38);
+  background: rgba(255,214,0,0.08);
+  padding: 2px 8px; margin-left: 2px;
+}
+
+/* Nav links */
+.nav-links { display: flex; align-items: center; gap: 3px; }
+
+.nb {
+  display: inline-flex; align-items: center; gap: 7px;
+  padding: 7px 14px;
+  font-family: var(--head); font-size: 0.68rem; font-weight: 600;
+  letter-spacing: 0.1em; text-transform: uppercase;
+  cursor: pointer; border: 1px solid var(--line2);
+  background: transparent; color: var(--w2);
+  transition: all 0.18s; white-space: nowrap; text-decoration: none;
+  clip-path: polygon(0 0, calc(100% - 6px) 0, 100% 6px, 100% 100%, 0 100%);
+}
+.nb:hover { color: var(--w); border-color: var(--line3); background: var(--bg3); }
+.nb.active { color: var(--yel); border-color: rgba(255,214,0,0.4); background: rgba(255,214,0,0.06); }
+
+.nb-dash    { color: var(--yel); border-color: rgba(255,214,0,0.28); }
+.nb-dash:hover, .nb-dash.active { background: rgba(255,214,0,0.08); border-color: rgba(255,214,0,0.5); }
+
+.nb-users   { color: var(--cy); border-color: rgba(0,229,255,0.25); }
+.nb-users:hover, .nb-users.active { background: rgba(0,229,255,0.07); border-color: rgba(0,229,255,0.5); }
+
+.nb-history { color: var(--g); border-color: rgba(13,255,110,0.25); }
+.nb-history:hover, .nb-history.active { background: rgba(13,255,110,0.07); border-color: rgba(13,255,110,0.5); }
+
+.nb-logout  { color: var(--red); border-color: rgba(255,26,60,0.25); }
+.nb-logout:hover { background: rgba(255,26,60,0.07); border-color: rgba(255,26,60,0.5); }
+
+/* Admin session pill */
+.nav-session {
+  display: flex; align-items: center; gap: 7px;
+  font-family: var(--mono); font-size: 0.58rem;
+  letter-spacing: 0.16em; color: var(--yel);
+  border: 1px solid rgba(255,214,0,0.18);
+  background: rgba(255,214,0,0.04);
+  padding: 5px 13px; white-space: nowrap; flex-shrink: 0;
+}
+
+/* Hamburger */
+.nav-toggler {
+  display: none; background: none;
+  border: 1px solid var(--line2); padding: 6px 8px;
+  cursor: pointer; color: var(--yel);
+  align-items: center; justify-content: center;
+}
+
+@media(max-width: 900px) {
+  .topbar { padding: 0 1.2rem; }
+  .nav-session { display: none; }
+}
+@media(max-width: 768px) {
+  .nav-toggler { display: flex; }
+  .nav-links {
+    display: none; position: absolute; top: 64px; left: 0; right: 0;
+    background: rgba(6,6,9,0.98); border-bottom: 1px solid var(--line2);
+    flex-direction: column; align-items: flex-start;
+    padding: 0.8rem 1.2rem; gap: 4px; z-index: 899;
+  }
+  .nav-links.open { display: flex; }
+  .nb { width: 100%; }
+}
+
+/* ════════════════════════════════════════
+   ADMIN HEADER BANNER
+════════════════════════════════════════ */
+.admin-header {
+  background: var(--bg2);
+  border-bottom: 1px solid rgba(255,214,0,0.12);
+  padding: 1.8rem 2.5rem;
+  display: flex; align-items: center;
+  justify-content: space-between; flex-wrap: wrap; gap: 1.2rem;
+  overflow: hidden;
+}
+
+/* amber left accent bar */
+.admin-header::before {
+  content: '';
+  position: absolute; left: 0; top: 0; bottom: 0; width: 3px;
+  background: linear-gradient(180deg, var(--yel), var(--ora));
+}
+
+/* sweep animation */
+.admin-header .sweep {
+  position: absolute; left: 0; right: 0; height: 1px;
+  background: linear-gradient(90deg, transparent, var(--yel), transparent);
+  animation: headerSweep 4s linear infinite;
+  opacity: 0.18; pointer-events: none;
+}
+@keyframes headerSweep {
+  0%   { top: 0%;   opacity: 0; }
+  5%   { opacity: 0.18; }
+  95%  { opacity: 0.18; }
+  100% { top: 100%; opacity: 0; }
+}
+
+.ah-left { padding-left: 0.8rem; }
+
+.ah-eyebrow {
+  font-family: var(--mono); font-size: 0.58rem;
+  letter-spacing: 0.22em; text-transform: uppercase;
+  color: var(--w3); margin-bottom: 0.55rem;
+  display: flex; align-items: center; gap: 8px;
+}
+.ah-eyebrow::before { content: '//'; color: var(--yel); opacity: 0.5; }
+
+.ah-title {
+  font-family: var(--head);
+  font-size: clamp(1.1rem, 2.5vw, 1.55rem);
+  font-weight: 700; color: var(--w);
+  letter-spacing: -0.01em; margin-bottom: 5px;
+  display: flex; align-items: center; gap: 10px; line-height: 1.1;
+}
+.ah-title span { color: var(--yel); }
+
+.ah-sub {
+  font-family: var(--mono); font-size: 0.66rem;
+  color: var(--w3); letter-spacing: 0.06em;
+}
+
+/* Right stat cluster */
+.ah-right { display: flex; align-items: center; gap: 0.75rem; }
+
+.ah-stat {
+  text-align: center;
+  background: rgba(255,214,0,0.04);
+  border: 1px solid rgba(255,214,0,0.13);
+  padding: 0.55rem 1rem;
+}
+.ah-stat-val {
+  font-family: var(--head); font-size: 0.95rem; font-weight: 700;
+  color: var(--yel); letter-spacing: 0.04em; line-height: 1;
+}
+.ah-stat-val.red { color: var(--red); }
+.ah-stat-val.grn { color: var(--g); }
+.ah-stat-label {
+  font-family: var(--mono); font-size: 0.5rem;
+  letter-spacing: 0.18em; color: var(--w3);
+  margin-top: 4px; text-transform: uppercase;
+}
+
+.ah-icon {
+  width: 50px; height: 50px; flex-shrink: 0;
+  background: rgba(255,214,0,0.06);
+  border: 1px solid rgba(255,214,0,0.28);
+  display: flex; align-items: center; justify-content: center;
+  clip-path: polygon(50% 0%,100% 25%,100% 75%,50% 100%,0% 75%,0% 25%);
+  animation: iconPulse 2.5s ease-in-out infinite;
+}
+@keyframes iconPulse {
+  0%,100% { box-shadow: 0 0 0 0   rgba(255,214,0,0.25); }
+  50%     { box-shadow: 0 0 0 10px rgba(255,214,0,0);    }
+}
+
+@media(max-width: 768px) {
+  .admin-header { padding: 1.4rem 1.2rem; }
+  .ah-right { display: none; }
+}
+
+/* ════════════════════════════════════════
+   PAGE CONTENT
+════════════════════════════════════════ */
+.admin-content {
+  flex: 1;
+  padding: 2rem 2.5rem;
+  max-width: 1400px;
+  width: 100%;
+  margin: 0 auto;
+}
+
+@media(max-width: 768px) { .admin-content { padding: 1.4rem 1.2rem; } }
+
+/* ════════════════════════════════════════
+   SHARED COMPONENT HELPERS
+   (use in child templates)
+════════════════════════════════════════ */
+
+/* Card */
+.a-card {
+  background: var(--bg2); border: 1px solid var(--line2);
+  padding: 1.8rem 2rem;
+  position: relative; overflow: hidden;
+  transition: border-color 0.2s, background 0.2s;
+}
+.a-card::before {
+  content: ''; position: absolute; top: 0; left: 0; right: 0; height: 2px;
+  background: transparent; transition: background 0.2s;
+}
+.a-card:hover { background: var(--bg3); border-color: var(--line3); }
+.a-card:hover::before { background: var(--yel); }
+.a-card-title {
+  font-family: var(--head); font-size: 0.9rem; font-weight: 600;
+  color: var(--w); letter-spacing: 0.04em; margin-bottom: 6px;
+}
+.a-card-sub {
+  font-family: var(--mono); font-size: 0.66rem; color: var(--w3); letter-spacing: 0.06em;
+}
+
+/* Section kicker */
+.a-kicker {
+  font-family: var(--mono); font-size: 0.6rem; font-weight: 700;
+  letter-spacing: 0.22em; text-transform: uppercase; color: var(--yel);
+  margin-bottom: 10px; display: flex; align-items: center; gap: 8px;
+}
+.a-kicker::before { content: '//'; opacity: 0.5; }
+
+/* Section heading */
+.a-sh {
+  font-family: var(--head); font-size: clamp(1.2rem, 2.5vw, 1.8rem);
+  font-weight: 700; color: var(--w); letter-spacing: -0.02em;
+  line-height: 1.1; margin-bottom: 8px;
+}
+
+/* Badges */
+.badge {
+  font-family: var(--mono); font-size: 0.6rem; font-weight: 700;
+  letter-spacing: 0.12em; text-transform: uppercase;
+  padding: 3px 10px; border: 1px solid; display: inline-block;
+}
+.badge-g  { color: var(--g);   border-color: rgba(13,255,110,0.35); background: rgba(13,255,110,0.06); }
+.badge-y  { color: var(--yel); border-color: rgba(255,214,0,0.35);  background: rgba(255,214,0,0.06); }
+.badge-r  { color: var(--red); border-color: rgba(255,26,60,0.35);  background: rgba(255,26,60,0.06); }
+.badge-cy { color: var(--cy);  border-color: rgba(0,229,255,0.35);  background: rgba(0,229,255,0.06); }
+.badge-o  { color: var(--ora); border-color: rgba(255,107,53,0.35); background: rgba(255,107,53,0.06); }
+
+/* Table */
+.a-table { width: 100%; border-collapse: collapse; }
+.a-table th {
+  font-family: var(--mono); font-size: 0.6rem; font-weight: 700;
+  letter-spacing: 0.16em; text-transform: uppercase;
+  color: var(--w3); padding: 10px 14px;
+  border-bottom: 1px solid var(--line2); text-align: left;
+  background: var(--bg3);
+}
+.a-table td {
+  font-family: var(--mono); font-size: 0.78rem;
+  color: var(--w2); padding: 11px 14px;
+  border-bottom: 1px solid var(--line); vertical-align: middle;
+}
+.a-table tr:hover td { background: rgba(255,214,0,0.02); }
+.a-table tr:last-child td { border-bottom: none; }
+
+/* Buttons */
+.a-btn {
+  display: inline-flex; align-items: center; gap: 7px;
+  padding: 7px 16px;
+  font-family: var(--head); font-size: 0.7rem; font-weight: 600;
+  letter-spacing: 0.1em; text-transform: uppercase;
+  cursor: pointer; border: 1px solid; transition: all 0.18s;
+  text-decoration: none;
+  clip-path: polygon(0 0, calc(100% - 5px) 0, 100% 5px, 100% 100%, 0 100%);
+}
+.a-btn-y  { background: var(--yel); color: var(--bg); border-color: var(--yel); }
+.a-btn-y:hover { background: #ffe033; box-shadow: 0 0 20px rgba(255,214,0,0.3); }
+.a-btn-r  { background: transparent; color: var(--red); border-color: rgba(255,26,60,0.4); }
+.a-btn-r:hover  { background: rgba(255,26,60,0.08); border-color: var(--red); }
+.a-btn-g  { background: transparent; color: var(--g); border-color: rgba(13,255,110,0.35); }
+.a-btn-g:hover  { background: rgba(13,255,110,0.07); border-color: var(--g); }
+.a-btn-cy { background: transparent; color: var(--cy); border-color: rgba(0,229,255,0.35); }
+.a-btn-cy:hover { background: rgba(0,229,255,0.07); border-color: var(--cy); }
+
+/* Input */
+.a-input {
+  background: var(--bg3); border: 1px solid var(--line2);
+  color: var(--w); font-family: var(--mono); font-size: 0.82rem;
+  padding: 10px 14px; outline: none; width: 100%;
+  transition: border-color 0.18s, box-shadow 0.18s;
+  clip-path: polygon(0 0, calc(100% - 7px) 0, 100% 7px, 100% 100%, 0 100%);
+}
+.a-input:focus {
+  border-color: rgba(255,214,0,0.5);
+  box-shadow: 0 0 0 1px rgba(255,214,0,0.1);
+}
+.a-input::placeholder { color: var(--w3); }
+
+/* Divider */
+.a-divider { height: 1px; background: var(--line2); margin: 1.5rem 0; }
+
+/* Terminal block */
+.a-term {
+  background: #020204; border: 1px solid var(--line2);
+  padding: 1rem 1.2rem; font-family: var(--mono);
+  font-size: 0.72rem; line-height: 2; position: relative;
+}
+.a-term::before {
+  content: 'TERMINAL'; position: absolute; top: -1px; right: 12px;
+  font-size: 0.52rem; letter-spacing: 0.16em; color: var(--w3);
+  background: var(--bg2); padding: 0 6px;
+}
+.tg { color: var(--g); } .ty { color: var(--yel); }
+.tr { color: var(--red); } .tc { color: var(--cy); } .td { color: var(--w3); }
+
+/* ════════════════════════════════════════
+   FOOTER
+════════════════════════════════════════ */
+footer {
+  background: var(--bg2);
+  border-top: 1px solid var(--line2);
+  padding: 1.6rem 2.5rem;
+  display: flex; align-items: center;
+  justify-content: space-between; flex-wrap: wrap; gap: 12px;
+}
+footer::before {
+  content: ''; position: absolute; top: 0; left: 0; right: 0; height: 1px;
+  background: linear-gradient(90deg, transparent, var(--yel) 35%, var(--ora) 65%, transparent);
+  opacity: 0.22;
+}
+.f-brand {
+  font-family: var(--head); font-size: 0.9rem; font-weight: 700;
+  letter-spacing: 0.08em; color: var(--yel);
+  display: flex; align-items: center; gap: 9px;
+}
+.f-copy {
+  font-family: var(--mono); font-size: 0.6rem;
+  color: var(--w3); letter-spacing: 0.1em;
+}
+.f-links { display: flex; gap: 20px; }
+.f-links a {
+  font-family: var(--mono); font-size: 0.65rem;
+  color: var(--w3); letter-spacing: 0.08em; transition: color 0.15s;
+}
+.f-links a:hover { color: var(--yel); }
+
+@media(max-width: 768px) { footer { flex-direction: column; align-items: flex-start; } }
+</style>
+</head>
+<body>
+
+<div class="cursor-ring" id="cursor"></div>
+
+<!-- ══════════════════════════════════════
+     TOP NAVBAR
+══════════════════════════════════════ -->
+<nav class="topbar">
+
+  <a href="{% url 'AdminHome' %}" class="nav-brand">
+    <div class="nav-shield">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--yel)" stroke-width="2.5">
+        <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+      </svg>
+    </div>
+    <span>
+      <span class="brand-name">VULN</span><span class="brand-sub">DETECT</span>
+      <span class="brand-name"> PRO</span>
+      <span class="admin-badge">ADMIN</span>
+    </span>
+  </a>
+
+  <!-- hamburger -->
+  <button class="nav-toggler" id="navToggler" aria-label="Toggle menu">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+      <line x1="3" y1="6"  x2="21" y2="6"/>
+      <line x1="3" y1="12" x2="21" y2="12"/>
+      <line x1="3" y1="18" x2="21" y2="18"/>
+    </svg>
+  </button>
+
+  <div class="nav-links" id="navLinks">
+
+    <a href="{% url 'AdminHome' %}"
+       class="nb nb-dash {% if request.resolver_match.url_name == 'AdminHome' %}active{% endif %}">
+      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+        <rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/>
+        <rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/>
+      </svg>
+      Dashboard
+    </a>
+
+    <a href="{% url 'RegisterUsersView' %}"
+       class="nb nb-users {% if request.resolver_match.url_name == 'RegisterUsersView' %}active{% endif %}">
+      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+        <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/>
+        <circle cx="9" cy="7" r="4"/>
+        <path d="M23 21v-2a4 4 0 0 0-3-3.87"/>
+        <path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+      </svg>
+      Users
+    </a>
+
+    <a href="{% url 'history' %}"
+       class="nb nb-history {% if request.resolver_match.url_name == 'history' %}active{% endif %}">
+      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+        <circle cx="12" cy="12" r="10"/>
+        <polyline points="12 6 12 12 16 14"/>
+      </svg>
+      Scan History
+    </a>
+
+    <a href="{% url 'home' %}" class="nb nb-logout">
+      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+        <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
+        <polyline points="16 17 21 12 16 7"/>
+        <line x1="21" y1="12" x2="9" y2="12"/>
+      </svg>
+      Logout
+    </a>
+
+  </div>
+
+  <div class="nav-session">
+    <span class="dot-live"></span>
+    ADMIN SESSION
+  </div>
+
+</nav>
+
+<!-- ══════════════════════════════════════
+     ADMIN HEADER BANNER
+══════════════════════════════════════ -->
+<div class="admin-header">
+  <div class="sweep"></div>
+
+  <div class="ah-left">
+    <div class="ah-eyebrow">VULNDETECT PRO — ADMIN PORTAL</div>
+    <div class="ah-title">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--yel)" stroke-width="2.5">
+        <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+      </svg>
+      Admin <span>{% block page_title %}Control Panel{% endblock %}</span>
+    </div>
+    <div class="ah-sub">// Website Vulnerability Detection System — Administration</div>
+  </div>
+
+  <div class="ah-right">
+    <div class="ah-stat">
+      <div class="ah-stat-val grn">ONLINE</div>
+      <div class="ah-stat-label">SYSTEM</div>
+    </div>
+    <div class="ah-stat">
+      <div class="ah-stat-val red">HIGH</div>
+      <div class="ah-stat-label">THREAT LVL</div>
+    </div>
+    <div class="ah-stat">
+      <div class="ah-stat-val">{% block scan_count %}—{% endblock %}</div>
+      <div class="ah-stat-label">TOTAL SCANS</div>
+    </div>
+    <div class="ah-icon">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--yel)" stroke-width="2">
+        <circle cx="12" cy="12" r="3"/>
+        <path d="M12 1v4M12 19v4M4.22 4.22l2.83 2.83M16.95 16.95l2.83 2.83
+                 M1 12h4M19 12h4M4.22 19.78l2.83-2.83M16.95 7.05l2.83-2.83"/>
+      </svg>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════
+     MAIN CONTENT — child templates fill this
+══════════════════════════════════════ -->
+<main>
+  <div class="admin-content">
+    {% block admin_content %}
+    {% endblock admin_content %}
+  </div>
+</main>
+
+<!-- ══════════════════════════════════════
+     FOOTER
+══════════════════════════════════════ -->
+<footer>
+  <div class="f-brand">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+      <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+    </svg>
+    VULNDETECT PRO — ADMIN PANEL
+  </div>
+  <div class="f-copy">&copy; 2025 VULNDETECT PRO. ALL RIGHTS RESERVED.</div>
+  <div class="f-links">
+    <a href="#">Docs</a>
+    <a href="#">Audit Log</a>
+    <a href="#">Support</a>
+  </div>
+</footer>
+
+<!-- ══════════════════════════════════════
+     SCRIPTS
+══════════════════════════════════════ -->
+<script>
+/* Custom cursor */
+const ring = document.getElementById('cursor');
+let mx=0,my=0,rx=0,ry=0;
+document.addEventListener('mousemove', e => { mx=e.clientX; my=e.clientY; });
+(function loop(){
+  rx += (mx-rx)*0.14; ry += (my-ry)*0.14;
+  ring.style.left = rx+'px'; ring.style.top = ry+'px';
+  requestAnimationFrame(loop);
+})();
+
+/* Mobile nav toggle */
+(function(){
+  const btn   = document.getElementById('navToggler');
+  const links = document.getElementById('navLinks');
+  if(!btn || !links) return;
+  btn.addEventListener('click', () => links.classList.toggle('open'));
+  document.addEventListener('click', e => {
+    if(!btn.contains(e.target) && !links.contains(e.target))
+      links.classList.remove('open');
+  });
+})();
+</script>
+{% block extra_js %}{% endblock %}
+</body>
+</html>

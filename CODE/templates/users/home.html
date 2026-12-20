@@ -1,0 +1,544 @@
+{% extends 'users/base.html' %}
+{% load static %}
+
+{% block title %}VulnDetect Pro — AI-Powered Vulnerability Scanner{% endblock %}
+
+{% block extra_head %}
+<style>
+/* ══════════════════════════════════════
+   USER HOME PAGE
+══════════════════════════════════════ */
+
+/* ── HERO ─────────────────────────────── */
+.hero {
+  position: relative;
+  padding: 6rem 2rem 5rem;
+  text-align: center;
+  overflow: hidden;
+}
+
+/* corner brackets */
+.hero::before {
+  content: '';
+  position: absolute; top: 2.5rem; left: 2.5rem;
+  width: 70px; height: 70px;
+  border-top: 2px solid var(--cy); border-left: 2px solid var(--cy);
+  opacity: 0.3; pointer-events: none;
+}
+.hero::after {
+  content: '';
+  position: absolute; bottom: 2.5rem; right: 2.5rem;
+  width: 70px; height: 70px;
+  border-bottom: 2px solid var(--cy); border-right: 2px solid var(--cy);
+  opacity: 0.3; pointer-events: none;
+}
+
+/* animated scan line */
+.hero .scan-line {
+  position: absolute; left: 0; right: 0; height: 1px;
+  background: linear-gradient(90deg, transparent, var(--cy), transparent);
+  animation: heroScan 4s linear infinite;
+  opacity: 0.2; pointer-events: none; z-index: 0;
+}
+@keyframes heroScan {
+  0%   { top: 0%;   opacity: 0; }
+  5%   { opacity: 0.2; }
+  95%  { opacity: 0.2; }
+  100% { top: 100%; opacity: 0; }
+}
+
+.hero-inner {
+  position: relative; z-index: 1;
+  max-width: 780px; margin: 0 auto;
+}
+
+.hero-eyebrow {
+  display: inline-flex; align-items: center; gap: 8px;
+  background: rgba(0,229,255,0.05);
+  border: 1px solid rgba(0,229,255,0.2);
+  padding: 5px 18px;
+  font-family: var(--mono); font-size: 0.65rem;
+  color: var(--cy); letter-spacing: 0.16em; text-transform: uppercase;
+  margin-bottom: 2rem;
+  clip-path: polygon(12px 0%,100% 0%,calc(100% - 12px) 100%,0% 100%);
+}
+
+.hero h1 {
+  font-family: var(--head);
+  font-size: clamp(2.4rem, 5.5vw, 4rem);
+  font-weight: 700; line-height: 1.05;
+  letter-spacing: -0.03em; color: var(--w);
+  margin-bottom: 1.3rem;
+}
+
+.hero h1 .grad {
+  color: transparent;
+  -webkit-text-stroke: 1.5px var(--cy);
+  text-stroke: 1.5px var(--cy);
+  display: block;
+  animation: glitch 7s steps(1) infinite;
+}
+@keyframes glitch {
+  0%,95%,100% { text-shadow:none; transform:none; }
+  96% { text-shadow: -3px 0 var(--red), 3px 0 var(--g); transform:translate(2px,0); }
+  97% { text-shadow:  3px 0 var(--red),-3px 0 var(--g); transform:translate(-2px,0); }
+  98% { text-shadow:none; transform:none; }
+}
+
+.hero-sub {
+  font-size: 1rem; color: var(--w2);
+  max-width: 560px; margin: 0 auto 2.5rem;
+  line-height: 1.8;
+}
+.hero-sub strong { color: var(--g3); font-weight: 600; }
+
+.hero-actions {
+  display: flex; gap: 12px;
+  justify-content: center; flex-wrap: wrap;
+  margin-bottom: 3.5rem;
+}
+
+.hero-term { max-width: 620px; margin: 0 auto; text-align: left; }
+
+/* ── STATS STRIP ──────────────────────── */
+.stats-strip {
+  border-top: 1px solid var(--line2);
+  border-bottom: 1px solid var(--line2);
+  background: var(--bg2);
+  display: grid; grid-template-columns: repeat(4, 1fr);
+  position: relative; overflow: hidden;
+}
+.stats-strip::before {
+  content: '';
+  position: absolute; top: 0; left: 0; right: 0; height: 1px;
+  background: linear-gradient(90deg, transparent, var(--cy) 40%, var(--g) 60%, transparent);
+  opacity: 0.28;
+}
+
+.stats-strip-item {
+  padding: 1.8rem 1.2rem; text-align: center;
+  border-right: 1px solid var(--line2);
+  transition: background 0.2s; position: relative;
+}
+.stats-strip-item:last-child { border-right: none; }
+.stats-strip-item:hover { background: var(--bg3); }
+.stats-strip-item:hover::before {
+  content: ''; position: absolute; top: 0; left: 0; right: 0; height: 2px;
+  background: var(--cy);
+}
+
+.stats-strip-item .num {
+  font-family: var(--head); font-size: 1.9rem; font-weight: 700;
+  color: var(--cy); display: block; line-height: 1; margin-bottom: 7px;
+  letter-spacing: -0.02em;
+}
+.stats-strip-item .desc {
+  font-family: var(--mono); font-size: 0.6rem;
+  color: var(--w3); text-transform: uppercase; letter-spacing: 0.14em;
+}
+
+/* ── FEATURES GRID ────────────────────── */
+.features-section { padding: 4rem 2.5rem; max-width: 1200px; margin: 0 auto; }
+
+.feat-grid {
+  display: grid; grid-template-columns: repeat(3, 1fr);
+  gap: 1px; background: var(--line2);
+  border: 1px solid var(--line2);
+}
+
+.feat-item {
+  background: var(--bg2); padding: 1.8rem;
+  transition: background 0.2s; position: relative; overflow: hidden;
+}
+.feat-item::before {
+  content: ''; position: absolute; top: 0; left: 0; right: 0; height: 2px;
+  background: transparent; transition: background 0.2s;
+}
+.feat-item:hover { background: var(--bg3); }
+.feat-item:hover::before { background: var(--cy); }
+
+.feat-icon {
+  width: 44px; height: 44px;
+  background: rgba(0,229,255,0.07);
+  border: 1px solid rgba(0,229,255,0.22);
+  display: flex; align-items: center; justify-content: center;
+  margin-bottom: 1.1rem;
+  clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 0 100%);
+}
+.feat-icon svg { width: 20px; height: 20px; stroke: var(--cy); fill: none; stroke-width: 2; }
+
+.feat-item h3 {
+  font-family: var(--head); font-size: 0.92rem; font-weight: 600;
+  color: var(--w); margin-bottom: 8px; letter-spacing: 0.02em;
+}
+.feat-item p { font-family: var(--body); font-size: 0.82rem; color: var(--w2); line-height: 1.7; }
+
+/* ── HOW IT WORKS ─────────────────────── */
+.steps-section {
+  padding: 4rem 2.5rem; max-width: 1200px; margin: 0 auto;
+  border-top: 1px solid var(--line2);
+  border-bottom: 1px solid var(--line2);
+  background: var(--bg2);
+}
+/* full bleed bg */
+.steps-wrap {
+  background: var(--bg2);
+  border-top: 1px solid var(--line2);
+  border-bottom: 1px solid var(--line2);
+}
+
+.steps-grid {
+  display: grid; grid-template-columns: repeat(3, 1fr);
+  gap: 1px; background: var(--line2);
+  border: 1px solid var(--line2);
+  position: relative; margin-top: 1.5rem;
+}
+
+.step-item {
+  background: var(--bg2); padding: 2.2rem 1.8rem;
+  text-align: center; transition: background 0.2s;
+  position: relative; overflow: hidden;
+}
+.step-item:hover { background: var(--bg3); }
+
+.step-num {
+  font-family: var(--mono); font-size: 0.6rem; font-weight: 700;
+  letter-spacing: 0.18em; color: var(--cy); margin-bottom: 1.2rem;
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+}
+.step-num::before { content: ''; flex: 1; height: 1px; background: var(--line3); max-width: 30px; }
+.step-num::after  { content: ''; flex: 1; height: 1px; background: linear-gradient(90deg, var(--cy), transparent); }
+
+.step-circle {
+  width: 56px; height: 56px;
+  display: flex; align-items: center; justify-content: center;
+  margin: 0 auto 1.2rem;
+  font-family: var(--head); font-size: 1rem; font-weight: 700;
+  clip-path: polygon(50% 0%,100% 25%,100% 75%,50% 100%,0% 75%,0% 25%);
+}
+.s1 { background: rgba(0,229,255,0.08);  border: 1px solid rgba(0,229,255,0.3);  color: var(--cy); }
+.s2 { background: rgba(13,255,110,0.08); border: 1px solid rgba(13,255,110,0.3); color: var(--g);  }
+.s3 { background: rgba(255,214,0,0.07);  border: 1px solid rgba(255,214,0,0.28); color: var(--yel);}
+
+.step-item h3 { font-family: var(--head); font-size: 0.92rem; font-weight: 600; color: var(--w); margin-bottom: 8px; }
+.step-item p  { font-size: 0.82rem; color: var(--w2); line-height: 1.68; max-width: 240px; margin: 0 auto; }
+
+/* ── THREAT CATEGORIES ────────────────── */
+.threats-section { padding: 4rem 2.5rem; max-width: 1200px; margin: 0 auto; }
+
+.threats-list {
+  display: grid; grid-template-columns: repeat(2, 1fr);
+  gap: 1px; background: var(--line2);
+  border: 1px solid var(--line2);
+}
+
+.threat-item {
+  background: var(--bg2); padding: 1.3rem 1.5rem;
+  display: flex; align-items: flex-start; gap: 14px;
+  transition: background 0.2s; position: relative;
+}
+.threat-item::before {
+  content: ''; position: absolute; top: 0; left: 0; bottom: 0; width: 2px;
+  background: transparent; transition: background 0.2s;
+}
+.threat-item:hover { background: var(--bg3); }
+.threat-item:hover::before { background: var(--cy); }
+
+.threat-dot {
+  width: 7px; height: 7px; border-radius: 50%;
+  margin-top: 7px; flex-shrink: 0;
+}
+.threat-item h4 {
+  font-family: var(--head); font-size: 0.85rem; font-weight: 600;
+  color: var(--w); margin-bottom: 4px; letter-spacing: 0.02em;
+}
+.threat-item p { font-size: 0.78rem; color: var(--w3); line-height: 1.6; font-family: var(--mono); }
+
+/* ── CTA ──────────────────────────────── */
+.cta-section {
+  padding: 6rem 2rem; text-align: center; overflow: hidden;
+}
+.cta-section::before {
+  content: '';
+  position: absolute; inset: 0;
+  background: radial-gradient(ellipse 65% 80% at 50% 50%, rgba(0,229,255,0.05) 0%, transparent 70%);
+  pointer-events: none;
+}
+
+.cta-inner {
+  position: relative; z-index: 1;
+  max-width: 580px; margin: 0 auto;
+  border: 1px solid var(--line2);
+  padding: 4rem 3rem; background: var(--bg2);
+}
+.cta-inner::before { content:''; position:absolute; top:-1px; left:-1px; width:28px; height:28px; border-top:2px solid var(--cy); border-left:2px solid var(--cy); }
+.cta-inner::after  { content:''; position:absolute; bottom:-1px; right:-1px; width:28px; height:28px; border-bottom:2px solid var(--cy); border-right:2px solid var(--cy); }
+
+.cta-section h2 {
+  font-family: var(--head); font-size: clamp(1.6rem, 3.5vw, 2.4rem);
+  font-weight: 700; color: var(--w);
+  margin-bottom: 1rem; letter-spacing: -0.02em; line-height: 1.15;
+}
+.cta-section h2 span { color: var(--cy); }
+.cta-section p { color: var(--w2); font-size: 0.92rem; margin-bottom: 2.2rem; line-height: 1.75; }
+.cta-actions { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+
+/* ── RESPONSIVE ───────────────────────── */
+@media(max-width: 900px) {
+  .feat-grid  { grid-template-columns: 1fr 1fr; }
+  .steps-grid { grid-template-columns: 1fr; }
+}
+@media(max-width: 640px) {
+  .stats-strip { grid-template-columns: repeat(2, 1fr); }
+  .stats-strip-item:nth-child(2) { border-right: none; }
+  .stats-strip-item:nth-child(3) { border-top: 1px solid var(--line2); }
+  .feat-grid     { grid-template-columns: 1fr; }
+  .threats-list  { grid-template-columns: 1fr; }
+  .cta-inner     { padding: 2.5rem 1.4rem; }
+  .features-section, .threats-section { padding-left: 1.2rem; padding-right: 1.2rem; }
+}
+</style>
+{% endblock %}
+
+
+{% block content %}
+
+<!-- ── HERO ─────────────────────────────────────── -->
+<section class="hero">
+  <div class="scan-line"></div>
+
+  <div class="hero-inner">
+
+    <div class="hero-eyebrow">
+      <span class="dot-live"></span>
+      AI-Powered &nbsp;·&nbsp; RAG-Enhanced &nbsp;·&nbsp; FAISS Vector Search
+    </div>
+
+    <h1>
+      Scan. Analyze.<br>
+      <span class="grad">Remediate Vulnerabilities.</span>
+    </h1>
+
+    <p class="hero-sub">
+      VulnDetect Pro combines <strong>Gemini AI</strong> with retrieval-augmented generation and a
+      real-time FAISS index to surface, rank, and explain security vulnerabilities
+      across your targets — in seconds.
+    </p>
+
+    <div class="hero-actions">
+      <a href="{% url 'index' %}" class="btn btn-primary">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+          <circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/>
+        </svg>
+        START SCANNING
+      </a>
+      <a href="{% url 'user_history' %}" class="btn btn-secondary">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>
+        </svg>
+        VIEW HISTORY
+      </a>
+    </div>
+
+    <div class="hero-term">
+      <div class="terminal">
+        <div><span class="prompt">$</span> <span class="cmd">vulndetect --target api.example.com --deep --ai-analysis</span></div>
+        <div style="color:var(--w3);">Initializing AI engine... <span style="color:var(--cy);">✓</span></div>
+        <div style="color:var(--w3);">Loading FAISS index (47,382 vectors)... <span style="color:var(--cy);">✓</span></div>
+        <div style="color:var(--w3);">Scanning target surface... <span style="color:var(--cy);">✓</span></div>
+        <div style="margin-top:6px;">Found <span style="color:var(--red);font-weight:600;">3 CRITICAL</span> &nbsp;·&nbsp; <span style="color:var(--ora);">7 HIGH</span> &nbsp;·&nbsp; <span style="color:var(--yel);">12 MEDIUM</span></div>
+        <div style="color:var(--w3);font-size:0.72rem;margin-top:4px;">Report generated in 1.84s &nbsp;·&nbsp; Risk score: <span style="color:var(--red);">8.9 / 10</span></div>
+        <div style="margin-top:4px;"><span style="color:var(--cy);">■</span> <span style="color:var(--w3);">_</span></div>
+      </div>
+    </div>
+
+  </div>
+</section>
+
+<!-- ── STATS STRIP ───────────────────────────────── -->
+<div class="stats-strip">
+  <div class="stats-strip-item">
+    <span class="num">4</span>
+    <span class="desc">Severity Levels</span>
+  </div>
+  <div class="stats-strip-item">
+    <span class="num">RAG</span>
+    <span class="desc">AI + Vector Search</span>
+  </div>
+  <div class="stats-strip-item">
+    <span class="num">FAISS</span>
+    <span class="desc">Similarity Index</span>
+  </div>
+  <div class="stats-strip-item">
+    <span class="num">∞</span>
+    <span class="desc">Scan History</span>
+  </div>
+</div>
+
+<!-- ── FEATURES ──────────────────────────────────── -->
+<section class="features-section">
+  <div class="section-title">Core Capabilities</div>
+  <div class="feat-grid">
+
+    <div class="feat-item">
+      <div class="feat-icon">
+        <svg viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+      </div>
+      <h3>AI-Driven Vulnerability Analysis</h3>
+      <p>Gemini AI interprets scan results, explains root causes, and generates actionable remediation steps — tailored to your stack.</p>
+    </div>
+
+    <div class="feat-item">
+      <div class="feat-icon">
+        <svg viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg>
+      </div>
+      <h3>FAISS Vector Search</h3>
+      <p>Every vulnerability is matched against a dense vector index of known CVEs and exploit patterns for precision-ranked retrieval.</p>
+    </div>
+
+    <div class="feat-item">
+      <div class="feat-icon">
+        <svg viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+      </div>
+      <h3>RAG-Enhanced Context</h3>
+      <p>Retrieval-augmented generation grounds every AI response in real security documentation, reducing hallucinations to near zero.</p>
+    </div>
+
+    <div class="feat-item">
+      <div class="feat-icon">
+        <svg viewBox="0 0 24 24"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+      </div>
+      <h3>Risk Score &amp; Triage</h3>
+      <p>Each scan produces a composite risk score (0–10) based on severity distribution, exploitability, and attack surface exposure.</p>
+    </div>
+
+    <div class="feat-item">
+      <div class="feat-icon">
+        <svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 9h6M9 12h6M9 15h4"/></svg>
+      </div>
+      <h3>Full Scan History</h3>
+      <p>Every scan is persisted with full metadata, severity breakdown, and the complete AI report — searchable and reviewable at any time.</p>
+    </div>
+
+    <div class="feat-item">
+      <div class="feat-icon">
+        <svg viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+      </div>
+      <h3>Model Evaluation</h3>
+      <p>Benchmark AI detection accuracy with the built-in evaluation suite — precision, recall, and F1 reported across vulnerability classes.</p>
+    </div>
+
+  </div>
+</section>
+
+<!-- ── HOW IT WORKS ───────────────────────────────── -->
+<div class="steps-wrap">
+  <div style="max-width:1200px;margin:0 auto;padding:4rem 2.5rem;">
+    <div class="section-title">How It Works</div>
+    <div class="steps-grid">
+
+      <div class="step-item">
+        <div class="step-num">STEP 01</div>
+        <div class="step-circle s1">01</div>
+        <h3>Define Target</h3>
+        <p>Enter a URL, IP range, or API endpoint. Configure scan depth, timeout, and which vulnerability classes to prioritize.</p>
+      </div>
+
+      <div class="step-item">
+        <div class="step-num">STEP 02</div>
+        <div class="step-circle s2">02</div>
+        <h3>AI + RAG Scan</h3>
+        <p>Gemini queries the FAISS index in real time, pulling the most semantically relevant known vulnerabilities as context.</p>
+      </div>
+
+      <div class="step-item">
+        <div class="step-num">STEP 03</div>
+        <div class="step-circle s3">03</div>
+        <h3>Review &amp; Remediate</h3>
+        <p>Receive a ranked report with risk scores, CVSS references, and step-by-step fix instructions for every finding.</p>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<!-- ── THREAT CATEGORIES ─────────────────────────── -->
+<section class="threats-section">
+  <div class="section-title">Detected Vulnerability Categories</div>
+  <div class="threats-list">
+
+    <div class="threat-item">
+      <div class="threat-dot" style="background:var(--red);box-shadow:0 0 6px var(--red);"></div>
+      <div>
+        <h4>Injection Flaws</h4>
+        <p>SQL, NoSQL, OS command, LDAP injection — detected via pattern matching and AI semantic analysis.</p>
+      </div>
+    </div>
+
+    <div class="threat-item">
+      <div class="threat-dot" style="background:var(--ora);box-shadow:0 0 6px var(--ora);"></div>
+      <div>
+        <h4>Broken Authentication</h4>
+        <p>Weak session management, credential stuffing vectors, and missing MFA enforcement paths.</p>
+      </div>
+    </div>
+
+    <div class="threat-item">
+      <div class="threat-dot" style="background:var(--yel);box-shadow:0 0 6px var(--yel);"></div>
+      <div>
+        <h4>Sensitive Data Exposure</h4>
+        <p>Unencrypted PII, weak cipher usage, insecure storage, and verbose error responses leaking internal state.</p>
+      </div>
+    </div>
+
+    <div class="threat-item">
+      <div class="threat-dot" style="background:var(--cy);box-shadow:0 0 6px var(--cy);"></div>
+      <div>
+        <h4>Security Misconfigurations</h4>
+        <p>Default credentials, open cloud buckets, permissive CORS, and missing security headers caught automatically.</p>
+      </div>
+    </div>
+
+    <div class="threat-item">
+      <div class="threat-dot" style="background:var(--g);box-shadow:0 0 6px var(--g);"></div>
+      <div>
+        <h4>XSS &amp; CSRF</h4>
+        <p>Reflected, stored, and DOM-based cross-site scripting along with cross-site request forgery bypass patterns.</p>
+      </div>
+    </div>
+
+    <div class="threat-item">
+      <div class="threat-dot" style="background:var(--cy);box-shadow:0 0 6px var(--cy);"></div>
+      <div>
+        <h4>Vulnerable Dependencies</h4>
+        <p>Third-party library CVE matching via FAISS similarity search against a continuously updated vector store.</p>
+      </div>
+    </div>
+
+  </div>
+</section>
+
+<!-- ── CTA ───────────────────────────────────────── -->
+<section class="cta-section">
+  <div class="cta-inner">
+    <div class="section-title" style="justify-content:center;">READY TO SCAN</div>
+    <h2>Find vulnerabilities <br><span>before attackers do.</span></h2>
+    <p>Paste a target and let the AI do the heavy lifting — comprehensive analysis, ranked findings, and clear remediation in under two minutes.</p>
+    <div class="cta-actions">
+      <a href="{% url 'index' %}" class="btn btn-primary">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+          <circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/>
+        </svg>
+        LAUNCH SCANNER
+      </a>
+      <a href="{% url 'evaluation' %}" class="btn btn-secondary">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>
+        </svg>
+        VIEW EVALUATION
+      </a>
+    </div>
+  </div>
+</section>
+
+{% endblock %}

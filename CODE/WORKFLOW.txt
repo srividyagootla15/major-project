@@ -1,0 +1,36 @@
+PROJECT WORKFLOW
+
+1.  User Authentication
+
+-   User logs in
+-   Session created
+
+2.  URL Input
+
+-   User enters URL
+
+3.  Scanning
+
+-   System scans website
+-   Collects data
+
+4.  Vulnerability Detection
+
+-   Finds security issues
+
+5.  AI Analysis
+
+-   Gemini API analyzes results
+
+6.  Data Storage
+
+-   Saves scan results
+
+7.  History
+
+-   User-wise history
+-   Admin overall history
+
+8.  Chatbot
+
+-   Answers security questions

@@ -1,0 +1,296 @@
+{% extends 'users/base.html' %}
+{% block title %}VulnScan Pro — AI-Powered Vulnerability Scanner{% endblock %}
+
+{% block extra_head %}
+<style>
+.hero {
+  text-align:center; padding:3rem 2rem 2rem;
+  background:radial-gradient(ellipse 800px 400px at 50% -100px, rgba(0,212,170,.07) 0%, transparent 70%);
+}
+.hero h1 { font-size:2.4rem; font-weight:700; color:#fff; letter-spacing:-.02em; margin-bottom:.75rem; }
+.hero h1 span { color:var(--accent); }
+.hero p { color:var(--text2); font-size:1rem; max-width:560px; margin:0 auto 2rem; }
+
+/* Scan input */
+.scan-box {
+  max-width:680px; margin:0 auto 1.5rem;
+  background:var(--bg2); border:1px solid var(--border2);
+  border-radius:14px; padding:1.5rem;
+}
+.scan-form { display:flex; gap:.75rem; align-items:center; }
+.scan-input {
+  flex:1; background:var(--bg3); border:1px solid var(--border2);
+  border-radius:8px; padding:12px 16px;
+  color:var(--text); font-family:var(--mono); font-size:.9rem;
+  outline:none; transition:border-color .2s;
+}
+.scan-input:focus { border-color:var(--accent); }
+.scan-input::placeholder { color:var(--text3); }
+.btn-scan {
+  background:var(--accent); color:#000; border:none;
+  padding:12px 28px; border-radius:8px; font-weight:700;
+  font-size:.9rem; cursor:pointer; white-space:nowrap;
+  transition:all .2s; font-family:var(--sans);
+}
+.btn-scan:hover { background:var(--accent2); transform:translateY(-1px); }
+.btn-scan:disabled { opacity:.5; cursor:not-allowed; transform:none; }
+
+/* Progress area */
+#progress-area {
+  max-width:680px; margin:0 auto 1.5rem;
+  background:var(--bg2); border:1px solid var(--border);
+  border-radius:14px; padding:1.5rem; display:none;
+}
+.progress-header { display:flex; justify-content:space-between; align-items:center; margin-bottom:1rem; }
+.progress-label { font-family:var(--mono); font-size:.85rem; color:var(--text2); }
+.progress-track { background:var(--bg3); border-radius:4px; height:4px; overflow:hidden; margin-bottom:1rem; }
+.progress-fill { height:100%; background:var(--accent); width:0; transition:width .5s ease; border-radius:4px; }
+.progress-steps { display:flex; flex-direction:column; gap:6px; }
+.step-item {
+  display:flex; align-items:center; gap:10px;
+  font-size:.8rem; color:var(--text3);
+  font-family:var(--mono); padding:4px 0;
+}
+.step-item.active { color:var(--accent); }
+.step-item.done { color:var(--text2); }
+.step-dot {
+  width:6px; height:6px; border-radius:50%;
+  background:var(--border2); flex-shrink:0;
+}
+.step-item.active .step-dot { background:var(--accent); animation:pulse 1.5s infinite; }
+.step-item.done .step-dot { background:var(--text3); }
+
+/* Stats row */
+.stats-row {
+  max-width:680px; margin:0 auto 2.5rem;
+  display:grid; grid-template-columns:repeat(4,1fr); gap:.75rem;
+}
+.mini-stat {
+  background:var(--bg2); border:1px solid var(--border);
+  border-radius:10px; padding:.85rem 1rem; text-align:center;
+}
+.mini-stat .n { font-size:1.5rem; font-weight:700; font-family:var(--mono); }
+.mini-stat .l { font-size:.7rem; color:var(--text3); text-transform:uppercase; letter-spacing:.08em; margin-top:2px; }
+
+/* Recent scans */
+.recent-header {
+  max-width:1100px; margin:0 auto 1rem;
+  display:flex; justify-content:space-between; align-items:center;
+  padding:0 1rem;
+}
+.scans-grid { max-width:1100px; margin:0 auto; padding:0 1rem; display:flex; flex-direction:column; gap:.5rem; }
+.scan-row {
+  background:var(--bg2); border:1px solid var(--border);
+  border-radius:10px; padding:1rem 1.25rem;
+  display:flex; align-items:center; gap:1rem;
+  transition:border-color .2s;
+}
+.scan-row:hover { border-color:var(--border2); }
+.scan-domain { font-family:var(--mono); font-size:.88rem; flex:1; color:var(--text); }
+.scan-meta { font-size:.75rem; color:var(--text3); }
+.scan-status-dot { width:8px; height:8px; border-radius:50%; flex-shrink:0; }
+.s-completed { background:var(--green); }
+.s-scanning  { background:var(--yellow); animation:pulse 1.5s infinite; }
+.s-failed    { background:var(--red); }
+.s-pending   { background:var(--text3); }
+
+/* Features strip */
+.features-strip {
+  display:flex; justify-content:center; gap:2rem; flex-wrap:wrap;
+  padding:1.5rem 2rem; margin-top:1rem;
+}
+.feature-chip {
+  display:flex; align-items:center; gap:8px;
+  font-size:.8rem; color:var(--text3);
+}
+.feature-chip svg { color:var(--accent); }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="hero">
+  <h1>AI-Powered <span>Vulnerability</span> Scanner</h1>
+  <p>Combines fingerprinting, rule-based detection, RAG semantic matching, and Google Gemini AI to analyze web security.</p>
+</div>
+
+<!-- Stats -->
+<div class="stats-row">
+  <div class="mini-stat"><div class="n stat-accent">{{ stats.total_scans }}</div><div class="l">Total Scans</div></div>
+  <div class="mini-stat"><div class="n" style="color:var(--text2)">{{ stats.completed }}</div><div class="l">Completed</div></div>
+  <div class="mini-stat"><div class="n stat-red">{{ stats.high_risk }}</div><div class="l">High Risk</div></div>
+  <div class="mini-stat"><div class="n stat-yellow">{{ stats.total_vulns }}</div><div class="l">Vulns Found</div></div>
+</div>
+
+<!-- Scan Box -->
+<div class="scan-box">
+  <div class="section-title">Target URL</div>
+  <div class="scan-form">
+    <input id="url-input" class="scan-input" type="text" placeholder="https://example.com" autocomplete="off" spellcheck="false">
+    <button class="btn-scan" id="scan-btn" onclick="startScan()">
+      <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+      Scan
+    </button>
+  </div>
+  <div style="margin-top:.75rem; font-size:.75rem; color:var(--text3); font-family:var(--mono);">
+    ⚡ Port scan → fingerprint → RAG → Gemini AI → risk report
+  </div>
+</div>
+
+<!-- Progress Area -->
+<div id="progress-area">
+  <div class="progress-header">
+    <div class="progress-label">
+      <span class="dot-live" style="display:inline-block; margin-right:6px;"></span>
+      <span id="progress-status">Initializing scan...</span>
+    </div>
+    <div class="spinner" id="prog-spinner"></div>
+  </div>
+  <div class="progress-track"><div class="progress-fill" id="progress-fill"></div></div>
+  <div class="progress-steps">
+    <div class="step-item" id="step-1"><div class="step-dot"></div>Port scanning &amp; fingerprinting</div>
+    <div class="step-item" id="step-2"><div class="step-dot"></div>Preprocessing &amp; tech detection</div>
+    <div class="step-item" id="step-3"><div class="step-dot"></div>Rule-based vulnerability detection</div>
+    <div class="step-item" id="step-4"><div class="step-dot"></div>RAG vector similarity search</div>
+    <div class="step-item" id="step-5"><div class="step-dot"></div>Gemini AI analysis</div>
+    <div class="step-item" id="step-6"><div class="step-dot"></div>Risk scoring &amp; OWASP mapping</div>
+    <div class="step-item" id="step-7"><div class="step-dot"></div>Generating report</div>
+  </div>
+</div>
+
+<!-- Features strip -->
+<div class="features-strip">
+  <div class="feature-chip"><svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/></svg>FAISS Vector DB</div>
+  <div class="feature-chip"><svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 8v4l3 3"/></svg>OWASP Top 10 Mapping</div>
+  <div class="feature-chip"><svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>Google Gemini AI</div>
+  <div class="feature-chip"><svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>Attack Path Analysis</div>
+  <div class="feature-chip"><svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/></svg>Scan History</div>
+</div>
+
+{% if recent_scans %}
+<div class="recent-header">
+  <div class="section-title" style="margin-bottom:0; flex:1;">Recent Scans</div>
+  <a href="{% url 'history' %}" style="font-size:.8rem; color:var(--text3);">View all →</a>
+</div>
+<div class="scans-grid">
+  {% for scan in recent_scans %}
+  <a href="{% if scan.status == 'completed' %}{% url 'scan_report' scan.id %}{% else %}#{% endif %}" style="text-decoration:none;">
+    <div class="scan-row">
+      <div class="scan-status-dot s-{{ scan.status }}"></div>
+      <div class="scan-domain">{{ scan.target_domain }}</div>
+      <span class="badge badge-{{ scan.risk_level }}">{{ scan.risk_level }}</span>
+      <div class="scan-meta">{{ scan.vulnerability_count }} vulns</div>
+      <div class="scan-meta">{{ scan.created_at|timesince }} ago</div>
+      <div class="scan-meta" style="font-family:var(--mono);">{{ scan.status }}</div>
+    </div>
+  </a>
+  {% endfor %}
+</div>
+{% endif %}
+
+<script>
+let scanId = null;
+let pollInterval = null;
+let stepTimer = 0;
+
+function startScan() {
+  const url = document.getElementById('url-input').value.trim();
+  if (!url) { alert('Please enter a URL'); return; }
+
+  const btn = document.getElementById('scan-btn');
+  btn.disabled = true;
+  btn.textContent = 'Starting...';
+
+  document.getElementById('progress-area').style.display = 'block';
+  document.getElementById('progress-area').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+
+  resetSteps();
+
+  fetch("{% url 'start_scan' %}", {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'X-CSRFToken': getCookie('csrftoken') },
+    body: `url=${encodeURIComponent(url)}`
+  })
+  .then(r => r.json())
+  .then(data => {
+    if (data.error) { showError(data.error); return; }
+    scanId = data.scan_id;
+    animateSteps();
+    pollInterval = setInterval(pollStatus, 3000);
+  })
+  .catch(e => showError('Failed to start scan: ' + e));
+}
+
+function resetSteps() {
+  for (let i = 1; i <= 7; i++) {
+    const el = document.getElementById('step-' + i);
+    el.classList.remove('active', 'done');
+  }
+  document.getElementById('progress-fill').style.width = '0';
+  stepTimer = 0;
+}
+
+function animateSteps() {
+  const delays = [0, 4000, 8000, 13000, 18000, 24000, 28000];
+  const labels = [
+    'Port scanning...', 'Fingerprinting technologies...',
+    'Running vulnerability rules...', 'RAG vector search...',
+    'Gemini AI analyzing...', 'Calculating risk score...', 'Building report...'
+  ];
+
+  delays.forEach((delay, idx) => {
+    setTimeout(() => {
+      for (let i = 1; i <= idx; i++) {
+        const el = document.getElementById('step-' + i);
+        el.classList.remove('active');
+        el.classList.add('done');
+      }
+      const cur = document.getElementById('step-' + (idx + 1));
+      if (cur) cur.classList.add('active');
+      document.getElementById('progress-status').textContent = labels[idx];
+      document.getElementById('progress-fill').style.width = ((idx + 1) / 7 * 90) + '%';
+    }, delay);
+  });
+}
+
+function pollStatus() {
+  if (!scanId) return;
+  fetch(`/scan/${scanId}/status/`)
+    .then(r => r.json())
+    .then(data => {
+      if (data.status === 'completed') {
+        clearInterval(pollInterval);
+        for (let i = 1; i <= 7; i++) {
+          const el = document.getElementById('step-' + i);
+          el.classList.remove('active');
+          el.classList.add('done');
+        }
+        document.getElementById('progress-fill').style.width = '100%';
+        document.getElementById('progress-status').textContent = 'Scan complete! Redirecting...';
+        document.getElementById('prog-spinner').style.display = 'none';
+        setTimeout(() => { window.location.href = `/scan/${scanId}/report/`; }, 1200);
+      } else if (data.status === 'failed') {
+        clearInterval(pollInterval);
+        showError(data.error || 'Scan failed');
+      }
+    });
+}
+
+function showError(msg) {
+  document.getElementById('scan-btn').disabled = false;
+  document.getElementById('scan-btn').textContent = 'Scan';
+  document.getElementById('progress-status').textContent = 'Error: ' + msg;
+  document.getElementById('progress-status').style.color = 'var(--red)';
+  clearInterval(pollInterval);
+}
+
+function getCookie(name) {
+  const v = document.cookie.split(';').map(c => c.trim());
+  for (const c of v) if (c.startsWith(name + '=')) return decodeURIComponent(c.split('=')[1]);
+  return '';
+}
+
+document.getElementById('url-input').addEventListener('keydown', e => {
+  if (e.key === 'Enter') startScan();
+});
+</script>
+{% endblock %}

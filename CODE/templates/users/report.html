@@ -1,0 +1,928 @@
+{% extends 'users/base.html' %}
+{% block title %}Report — {{ scan.target_domain }}{% endblock %}
+
+{% block extra_head %}
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js"></script>
+<style>
+.report-hero{background:var(--bg2);border-bottom:1px solid var(--border);padding:1.5rem 2rem;display:flex;align-items:center;gap:2rem;flex-wrap:wrap;}
+.report-hero-info{flex:1;}
+.report-domain{font-family:var(--mono);font-size:1.3rem;color:#fff;font-weight:600;}
+.report-url{font-size:.8rem;color:var(--text3);margin-top:2px;}
+.report-meta{display:flex;gap:1.5rem;margin-top:.75rem;flex-wrap:wrap;}
+.report-meta-item{font-size:.78rem;color:var(--text2);display:flex;align-items:center;gap:5px;}
+.ring-CRITICAL{stroke:#ff4757;}.ring-HIGH{stroke:#ff7043;}.ring-MEDIUM{stroke:#ffd600;}.ring-LOW{stroke:#00d4aa;}.ring-bg{stroke:#1e2d3d;}
+.score-CRITICAL{color:#ff4757;}.score-HIGH{color:#ff7043;}.score-MEDIUM{color:#ffd600;}.score-LOW{color:#00d4aa;}
+.summary-text{font-size:.9rem;color:var(--text2);line-height:1.8;background:var(--bg3);border-left:3px solid var(--accent);padding:1rem 1.25rem;border-radius:0 8px 8px 0;}
+.attack-path-box{background:#050911;border:1px solid var(--border);border-radius:8px;padding:1.25rem;}
+.attack-chain{display:flex;align-items:center;flex-wrap:wrap;gap:6px;font-family:var(--mono);font-size:.78rem;}
+.attack-node{background:rgba(255,71,87,.1);color:#ff8080;border:1px solid rgba(255,71,87,.2);padding:4px 12px;border-radius:4px;}
+.attack-arrow{color:var(--text3);font-size:1rem;}
+.vuln-item{background:var(--bg3);border:1px solid var(--border);border-radius:10px;padding:1.25rem;margin-bottom:.75rem;border-left:3px solid transparent;transition:border-color .2s;}
+.vuln-item.CRITICAL{border-left-color:#ff4757;}.vuln-item.HIGH{border-left-color:#ff7043;}.vuln-item.MEDIUM{border-left-color:#ffd600;}.vuln-item.LOW{border-left-color:#00d4aa;}
+.vuln-header{display:flex;align-items:center;gap:.75rem;margin-bottom:.75rem;flex-wrap:wrap;}
+.vuln-name{font-weight:600;color:var(--text);font-size:.93rem;flex:1;}
+.vuln-owasp{font-family:var(--mono);font-size:.72rem;color:var(--text3);background:var(--bg2);padding:2px 8px;border-radius:4px;border:1px solid var(--border);}
+.vuln-cvss{font-family:var(--mono);font-size:.78rem;color:var(--text2);}
+.vuln-desc{font-size:.83rem;color:var(--text2);margin-bottom:.75rem;line-height:1.6;}
+.vuln-evidence{font-family:var(--mono);font-size:.75rem;color:var(--accent);background:rgba(0,212,170,.05);padding:6px 10px;border-radius:4px;margin-bottom:.75rem;word-break:break-all;}
+.vuln-fix{font-size:.82rem;color:var(--text2);}
+.vuln-fix strong{color:var(--yellow);}
+.vuln-section{cursor:pointer;}.vuln-body{display:none;}.vuln-item.open .vuln-body{display:block;}
+.toggle-icon{color:var(--text3);font-size:.8rem;margin-left:auto;transition:transform .2s;}.vuln-item.open .toggle-icon{transform:rotate(180deg);}
+.tag{display:inline-block;background:rgba(0,212,170,.08);color:var(--accent);border:1px solid rgba(0,212,170,.15);padding:2px 10px;border-radius:4px;font-size:.75rem;font-family:var(--mono);margin:2px;}
+.tag-port{background:rgba(79,195,247,.08);color:var(--blue);border-color:rgba(79,195,247,.15);}
+.chart-wrap{position:relative;height:220px;}
+.chart-wrap-heatmap{position:relative;height:300px;}
+.sev-bar{display:flex;height:8px;border-radius:4px;overflow:hidden;margin-bottom:1rem;}
+.sev-bar-seg{transition:width .5s;}
+/* Attack graph */
+#attack-graph-svg{width:100%;height:420px;background:#050911;border-radius:8px;border:1px solid var(--border);}
+.ag-node circle{cursor:pointer;transition:r .2s;}
+.ag-node text{font-size:11px;fill:#c9d1d9;pointer-events:none;}
+.ag-link{stroke:#2a3f55;stroke-width:1.5;fill:none;marker-end:url(#agArrow);}
+.ag-link-label{font-size:9px;fill:#4a6278;}
+.ag-tooltip{position:absolute;background:#0d1117;border:1px solid var(--border);border-radius:6px;padding:8px 12px;font-size:.75rem;color:#c9d1d9;pointer-events:none;display:none;z-index:99;}
+@media print{nav,footer,.btn-secondary,.no-print{display:none!important;}body{background:#fff;color:#000;}.card,.vuln-item{border-color:#ccc;background:#fff;}.vuln-body{display:block!important;}}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="report-hero">
+  <div class="report-hero-info">
+    <div class="report-domain">{{ scan.target_domain }}</div>
+    <div class="report-url">{{ scan.target_url }}</div>
+    <div class="report-meta">
+      <div class="report-meta-item">
+        <svg width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 8v4l3 3"/></svg>
+        {{ scan.created_at|date:"d M Y, H:i" }}
+      </div>
+      <div class="report-meta-item">
+        <svg width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/></svg>
+        {{ scan.vulnerability_count }} vulnerabilities
+      </div>
+      <div class="report-meta-item"><span class="badge badge-{{ scan.risk_level }}">{{ scan.risk_level }} RISK</span></div>
+      {% if scan.scan_duration %}<div class="report-meta-item">⏱ {{ scan.scan_duration }}s total scan</div>{% endif %}
+    </div>
+  </div>
+  <div class="risk-ring">
+    <svg width="120" height="120" viewBox="0 0 120 120">
+      <circle class="ring-bg" cx="60" cy="60" r="50" fill="none" stroke-width="8"/>
+      <circle class="ring-{{ scan.risk_level }}" cx="60" cy="60" r="50" fill="none" stroke-width="8"
+        stroke-dasharray="{{ scan.risk_score|default:0 }} 100" stroke-dashoffset="0" stroke-linecap="round"
+        style="stroke-dasharray: calc({{ scan.risk_score }} * 3.14159) 314.159; transition:stroke-dasharray 1s ease;"/>
+    </svg>
+    <div class="risk-ring-label">
+      <div class="score score-{{ scan.risk_level }}">{{ scan.risk_score }}</div>
+      <div class="level">{{ scan.risk_level }}</div>
+    </div>
+  </div>
+  <div class="no-print" style="display:flex;flex-direction:column;gap:.5rem;">
+    <button class="btn btn-secondary" onclick="window.print()">
+      <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+      Print Report
+    </button>
+    <a href="{% url 'history' %}" class="btn btn-secondary">← Back</a>
+  </div>
+</div>
+
+<div class="container">
+
+{% if scan.executive_summary %}
+<div style="margin-bottom:2rem;">
+  <div class="section-title">Executive Summary</div>
+  <div class="summary-text">{{ scan.executive_summary }}</div>
+</div>
+{% endif %}
+
+<!-- Stats Row -->
+<div class="grid-4" style="margin-bottom:2rem;">
+  <div class="stat-card"><div class="label">Critical</div><div class="value stat-red">{{ scan.high_count }}</div><div class="sub">high severity</div></div>
+  <div class="stat-card"><div class="label">Medium Risk</div><div class="value stat-yellow">{{ scan.medium_count }}</div><div class="sub">medium severity</div></div>
+  <div class="stat-card"><div class="label">Low Risk</div><div class="value stat-accent">{{ scan.low_count }}</div><div class="sub">low severity</div></div>
+  <div class="stat-card"><div class="label">Risk Score</div><div class="value score-{{ scan.risk_level }}">{{ scan.risk_score }}/100</div><div class="sub">{{ scan.risk_level }} overall</div></div>
+</div>
+
+<!-- Severity + OWASP charts (original) -->
+<div class="grid-2" style="margin-bottom:2rem;">
+  <div class="card">
+    <div class="section-title">Severity Distribution</div>
+    <div class="chart-wrap"><canvas id="severityChart"></canvas></div>
+  </div>
+  <div class="card">
+    <div class="section-title">OWASP Top 10 Mapping</div>
+    <div class="chart-wrap"><canvas id="owaspChart"></canvas></div>
+  </div>
+</div>
+
+<!-- Fig-5 equivalent: Vulnerability Heatmap (horizontal bar) -->
+<div class="card" style="margin-bottom:2rem;">
+  <div class="section-title">Vulnerability Distribution Heatmap <span style="font-size:.75rem;color:var(--text3);font-weight:400;">— Fig. 5 equivalent (LLM-EduAttackGraph paper)</span></div>
+  <div class="chart-wrap-heatmap"><canvas id="heatmapChart"></canvas></div>
+</div>
+
+<!-- Fig-4 equivalent: Processing Time Chart -->
+<div class="card" style="margin-bottom:2rem;">
+  <div class="section-title">Pipeline Processing Time <span style="font-size:.75rem;color:var(--text3);font-weight:400;">— Fig. 4 equivalent (per-step LLM runtime)</span></div>
+  <div class="chart-wrap"><canvas id="timingChart"></canvas></div>
+</div>
+
+<!-- Attack Graph (paper title concept) -->
+<div class="card" style="margin-bottom:2rem;">
+  <div class="section-title">Attack Graph <span style="font-size:.75rem;color:var(--text3);font-weight:400;">— LLM-AttackGraph penetration path visualisation</span></div>
+  <div style="position:relative;">
+    <svg id="attack-graph-svg"></svg>
+    <div class="ag-tooltip" id="ag-tooltip"></div>
+  </div>
+  <div style="display:flex;gap:1rem;flex-wrap:wrap;margin-top:.75rem;font-size:.72rem;color:var(--text3);">
+    <span>⬤ <span style="color:#8b949e">Actor</span></span>
+    <span>⬤ <span style="color:#4fc3f7">Phase</span></span>
+    <span>⬤ <span style="color:#534AB7">Technology</span></span>
+    <span>⬤ <span style="color:#0F6E56">Port</span></span>
+    <span>⬤ <span style="color:#ff4757">Critical vuln</span></span>
+    <span>⬤ <span style="color:#ff7043">High vuln</span></span>
+    <span>⬤ <span style="color:#ffd600">Medium vuln</span></span>
+  </div>
+</div>
+
+<!-- Attack Path (LLM text) -->
+{% if scan.attack_path %}
+<div class="card" style="margin-bottom:2rem;">
+  <div class="section-title">LLM-Generated Attack Path</div>
+  <div class="attack-path-box">
+    <div class="attack-chain" id="attack-chain"></div>
+  </div>
+</div>
+{% endif %}
+
+<!-- Scan Intel -->
+<div class="grid-2" style="margin-bottom:2rem;">
+  <div class="card card-sm">
+    <div class="section-title">Technologies Detected</div>
+    {% if technologies %}{% for t in technologies %}<span class="tag">{{ t }}</span>{% endfor %}
+    {% else %}<div style="color:var(--text3);font-size:.85rem;">None detected</div>{% endif %}
+  </div>
+  <div class="card card-sm">
+    <div class="section-title">Open Ports</div>
+    {% if open_ports %}{% for p in open_ports %}<span class="tag tag-port">{{ p.port }}/{{ p.service }}</span>{% endfor %}
+    {% else %}<div style="color:var(--text3);font-size:.85rem;">No open ports detected</div>{% endif %}
+  </div>
+</div>
+
+<!-- Vulnerability Details -->
+<div class="section-title">Vulnerability Details ({{ scan.vulnerability_count }})</div>
+{% for vuln in vulnerabilities %}
+<div class="vuln-item {{ vuln.severity }}" onclick="toggleVuln(this)">
+  <div class="vuln-section">
+    <div class="vuln-header">
+      <span class="badge badge-{{ vuln.severity }}">{{ vuln.severity }}</span>
+      <div class="vuln-name">{{ vuln.name }}</div>
+      <span class="vuln-owasp">OWASP {{ vuln.owasp_category }}</span>
+      <span class="vuln-cvss">CVSS {{ vuln.cvss_score }}</span>
+      <span class="toggle-icon">▼</span>
+    </div>
+    <div class="vuln-body">
+      <div class="vuln-desc">{{ vuln.description }}</div>
+      {% if vuln.evidence %}<div class="vuln-evidence">⚠ Evidence: {{ vuln.evidence }}</div>{% endif %}
+      {% if vuln.affected_component %}<div style="font-size:.78rem;color:var(--text3);margin-bottom:.5rem;font-family:var(--mono);">Component: {{ vuln.affected_component }}</div>{% endif %}
+      <div class="vuln-fix"><strong>Fix:</strong> {{ vuln.fix_suggestion }}</div>
+    </div>
+  </div>
+</div>
+{% empty %}
+<div class="card" style="text-align:center;padding:2rem;color:var(--text2);">
+  <svg width="40" height="40" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24" style="margin:0 auto 1rem;display:block;color:var(--accent);"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+  No vulnerabilities detected.
+</div>
+{% endfor %}
+
+{% if endpoints %}
+<div class="card" style="margin-top:2rem;">
+  <div class="section-title">Discovered Endpoints</div>
+  <div class="terminal">
+    {% for ep in endpoints %}<div><span class="prompt">$</span> <span class="cmd">{{ ep }}</span></div>{% endfor %}
+  </div>
+</div>
+{% endif %}
+
+</div><!-- /container -->
+
+<script>
+// ── Data from Django ──────────────────────────────────────────────────────────
+const severityData = {{ severity_counts|safe }};
+const owaspData    = {{ owasp_counts|safe }};
+const heatmapData  = {{ heatmap_data|safe }};
+const timingData   = {{ timing_data|safe }};
+const agData       = {{ attack_graph_data|safe }};
+
+// ── Attack path text chain ───────────────────────────────────────────────────
+const attackPath = "{{ scan.attack_path|escapejs }}";
+if (attackPath) {
+  const chain = document.getElementById('attack-chain');
+  if (chain) {
+    const steps = attackPath.split(/\s*[→➜>\-]+\s*/);
+    steps.forEach((step, i) => {
+      if (!step.trim()) return;
+      const node = document.createElement('span');
+      node.className = 'attack-node'; node.textContent = step.trim();
+      chain.appendChild(node);
+      if (i < steps.length - 1) {
+        const arr = document.createElement('span');
+        arr.className = 'attack-arrow'; arr.textContent = ' → ';
+        chain.appendChild(arr);
+      }
+    });
+  }
+}
+
+// ── Chart defaults ───────────────────────────────────────────────────────────
+const cGrid = '#1e2d3d', cTick = '#6e7681', cLeg = '#8b949e';
+const defOpts = {
+  responsive: true, maintainAspectRatio: false,
+  plugins: { legend: { labels: { color: cLeg, font: { size: 11 } } } },
+  scales: {
+    x: { ticks: { color: cTick }, grid: { color: cGrid } },
+    y: { ticks: { color: cTick }, grid: { color: cGrid }, beginAtZero: true }
+  }
+};
+
+// ── Severity doughnut ────────────────────────────────────────────────────────
+new Chart(document.getElementById('severityChart'), {
+  type: 'doughnut',
+  data: {
+    labels: Object.keys(severityData),
+    datasets: [{ data: Object.values(severityData),
+      backgroundColor: ['rgba(255,71,87,.7)','rgba(255,112,67,.7)','rgba(255,214,0,.7)','rgba(0,212,170,.7)'],
+      borderColor: ['#ff4757','#ff7043','#ffd600','#00d4aa'], borderWidth: 1 }]
+  },
+  options: { responsive:true, maintainAspectRatio:false,
+    plugins: { legend: { position:'right', labels:{ color:cLeg, font:{size:11}, padding:12 } } },
+    cutout: '65%' }
+});
+
+// ── OWASP bar ────────────────────────────────────────────────────────────────
+if (Object.keys(owaspData).length > 0) {
+  new Chart(document.getElementById('owaspChart'), {
+    type: 'bar',
+    data: { labels: Object.keys(owaspData),
+      datasets: [{ label:'Vulnerabilities', data:Object.values(owaspData),
+        backgroundColor:'rgba(0,212,170,.25)', borderColor:'#00d4aa', borderWidth:1, borderRadius:4 }] },
+    options: { ...defOpts, plugins:{ legend:{ display:false } } }
+  });
+}
+
+// ── Fig-5 equivalent: Heatmap (horizontal bar) ───────────────────────────────
+(function() {
+  const labels = Object.keys(heatmapData);
+  const values = Object.values(heatmapData);
+  const maxV = Math.max(...values, 1);
+  // colour intensity based on count (like a heatmap)
+  const bgColors = values.map(v => {
+    const alpha = 0.2 + 0.7 * (v / maxV);
+    return `rgba(0,212,170,${alpha.toFixed(2)})`;
+  });
+  const borderColors = values.map(v => {
+    const lum = Math.round(80 + 120 * (v / maxV));
+    return `rgb(0,${lum},${lum})`;
+  });
+
+  if (labels.length === 0) { document.getElementById('heatmapChart').closest('.card').style.display='none'; return; }
+
+  const wrapH = Math.max(220, labels.length * 38);
+  document.querySelector('.chart-wrap-heatmap').style.height = wrapH + 'px';
+
+  new Chart(document.getElementById('heatmapChart'), {
+    type: 'bar',
+    data: { labels,
+      datasets: [{ label:'Count', data:values, backgroundColor:bgColors, borderColor:borderColors,
+        borderWidth:1, borderRadius:4 }] },
+    options: {
+      indexAxis: 'y', responsive:true, maintainAspectRatio:false,
+      plugins: { legend:{ display:false },
+        tooltip:{ callbacks:{ label: ctx => ` Count: ${ctx.parsed.x}` } } },
+      scales: {
+        x: { ticks:{ color:cTick }, grid:{ color:cGrid }, beginAtZero:true,
+             title:{ display:true, text:'Occurrence count', color:cTick } },
+        y: { ticks:{ color:cTick, font:{size:11} }, grid:{ color:cGrid } }
+      }
+    }
+  });
+})();
+
+// ── Fig-4 equivalent: Pipeline timing bar ────────────────────────────────────
+(function() {
+  const labels = ['Fingerprinting', 'RAG Search', 'LLM Analysis', 'Total'];
+  const values = [timingData.fingerprint||0, timingData.rag||0, timingData.llm||0, timingData.total||0];
+  const colours = ['rgba(79,195,247,.6)','rgba(83,74,183,.6)','rgba(255,112,67,.6)','rgba(255,71,87,.4)'];
+
+  new Chart(document.getElementById('timingChart'), {
+    type: 'bar',
+    data: { labels,
+      datasets: [{ label:'Seconds', data:values, backgroundColor:colours,
+        borderColor:colours.map(c=>c.replace('.6)','.9)').replace('.4)','.7)')),
+        borderWidth:1, borderRadius:4 }] },
+    options: {
+      responsive:true, maintainAspectRatio:false,
+      plugins:{ legend:{ display:false },
+        tooltip:{ callbacks:{ label: ctx => ` ${ctx.parsed.y.toFixed(2)}s` } } },
+      scales: {
+        x:{ ticks:{ color:cTick }, grid:{ color:cGrid } },
+        y:{ ticks:{ color:cTick, callback: v => v+'s' }, grid:{ color:cGrid }, beginAtZero:true,
+            title:{ display:true, text:'Processing time (seconds)', color:cTick } }
+      }
+    }
+  });
+})();
+
+// ── Attack Graph (D3 force layout) ───────────────────────────────────────────
+(function() {
+  if (!agData || !agData.nodes || agData.nodes.length === 0) return;
+
+  const svgEl = document.getElementById('attack-graph-svg');
+  const W = svgEl.clientWidth || 800, H = 420;
+  const tooltip = document.getElementById('ag-tooltip');
+
+  const svg = d3.select('#attack-graph-svg')
+    .attr('viewBox', `0 0 ${W} ${H}`);
+
+  // Arrow marker
+  svg.append('defs').append('marker')
+    .attr('id','agArrow').attr('viewBox','0 0 10 10')
+    .attr('refX',20).attr('refY',5)
+    .attr('markerWidth',6).attr('markerHeight',6)
+    .attr('orient','auto-start-reverse')
+    .append('path').attr('d','M2 1L8 5L2 9').attr('fill','none')
+    .attr('stroke','#2a3f55').attr('stroke-width',1.5);
+
+  const nodes = agData.nodes.map(d => ({...d}));
+  const links = agData.edges.map(d => ({...d}));
+
+  const sim = d3.forceSimulation(nodes)
+    .force('link', d3.forceLink(links).id(d => d.id).distance(100).strength(0.5))
+    .force('charge', d3.forceManyBody().strength(-320))
+    .force('center', d3.forceCenter(W/2, H/2))
+    .force('collision', d3.forceCollide(36));
+
+  const link = svg.append('g').selectAll('line')
+    .data(links).join('line')
+    .attr('class','ag-link');
+
+  const linkLabel = svg.append('g').selectAll('text')
+    .data(links).join('text')
+    .attr('class','ag-link-label')
+    .text(d => d.label);
+
+  const node = svg.append('g').selectAll('g')
+    .data(nodes).join('g')
+    .attr('class','ag-node')
+    .call(d3.drag()
+      .on('start', (e,d) => { if(!e.active) sim.alphaTarget(0.3).restart(); d.fx=d.x; d.fy=d.y; })
+      .on('drag',  (e,d) => { d.fx=e.x; d.fy=e.y; })
+      .on('end',   (e,d) => { if(!e.active) sim.alphaTarget(0); d.fx=null; d.fy=null; }));
+
+  node.append('circle')
+    .attr('r', d => d.type==='actor'?22 : d.type==='vulnerability'?18 : d.type==='phase'?20 : 14)
+    .attr('fill', d => d.colour+'22')
+    .attr('stroke', d => d.colour)
+    .attr('stroke-width', d => d.type==='vulnerability' ? 2 : 1.5);
+
+  node.append('text')
+    .attr('text-anchor','middle').attr('dy','0.35em')
+    .attr('font-size', d => d.type==='vulnerability'?9:10)
+    .text(d => d.label.length > 16 ? d.label.slice(0,15)+'…' : d.label);
+
+  node.on('mouseover', (e, d) => {
+    let html = `<strong>${d.label}</strong><br>Type: ${d.type}`;
+    if (d.cvss)     html += `<br>CVSS: ${d.cvss}`;
+    if (d.severity) html += `<br>Severity: ${d.severity}`;
+    if (d.owasp)    html += `<br>OWASP: ${d.owasp}`;
+    tooltip.innerHTML = html;
+    tooltip.style.display = 'block';
+    tooltip.style.left  = (e.offsetX + 12) + 'px';
+    tooltip.style.top   = (e.offsetY - 10) + 'px';
+  }).on('mouseout', () => { tooltip.style.display='none'; });
+
+  sim.on('tick', () => {
+    link
+      .attr('x1', d => d.source.x).attr('y1', d => d.source.y)
+      .attr('x2', d => d.target.x).attr('y2', d => d.target.y);
+    linkLabel
+      .attr('x', d => (d.source.x+d.target.x)/2)
+      .attr('y', d => (d.source.y+d.target.y)/2);
+    node.attr('transform', d => `translate(${d.x},${d.y})`);
+  });
+})();
+
+function toggleVuln(el) { el.classList.toggle('open'); }
+const first = document.querySelector('.vuln-item');
+if (first) first.classList.add('open');
+</script>
+
+
+<!-- ════════════ CYBERBOT ROBOT WIDGET ════════════ -->
+<style>
+/* ── Robot Button ── */
+#cyberbot-btn {
+  position: fixed;
+  bottom: 32px;
+  right: 32px;
+  width: 68px;
+  height: 68px;
+  cursor: pointer;
+  z-index: 9999;
+  animation: robotFloat 3s ease-in-out infinite;
+  transition: transform .15s;
+  user-select: none;
+  filter: drop-shadow(0 0 14px rgba(0,212,170,.55));
+}
+#cyberbot-btn:hover { transform: scale(1.13); }
+#cyberbot-btn.open  { animation: none; transform: scale(1.08) rotate(-8deg); }
+
+@keyframes robotFloat {
+  0%,100% { transform: translateY(0px) rotate(0deg); }
+  25%     { transform: translateY(-10px) rotate(3deg); }
+  50%     { transform: translateY(-18px) rotate(0deg); }
+  75%     { transform: translateY(-10px) rotate(-3deg); }
+}
+
+/* pulse ring */
+#cyberbot-btn::after {
+  content:'';
+  position:absolute; inset:-8px;
+  border-radius:50%;
+  border:2px solid rgba(0,212,170,.4);
+  animation: ringPulse 2s ease-out infinite;
+  pointer-events:none;
+}
+@keyframes ringPulse {
+  0%  { transform:scale(.85); opacity:.8; }
+  100%{ transform:scale(1.35); opacity:0; }
+}
+
+/* ── Chat Panel ── */
+#cyberbot-panel {
+  position: fixed;
+  bottom: 114px;
+  right: 32px;
+  width: 360px;
+  max-height: 520px;
+  display: flex;
+  flex-direction: column;
+  background: rgba(8, 12, 16, 0.93);
+  border: 1px solid rgba(0,212,170,.35);
+  border-radius: 20px;
+  box-shadow: 0 24px 60px rgba(0,0,0,.6), 0 0 40px rgba(0,212,170,.08);
+  backdrop-filter: blur(20px);
+  z-index: 9998;
+  overflow: hidden;
+  transform: scale(0.7) translateY(40px);
+  transform-origin: bottom right;
+  opacity: 0;
+  pointer-events: none;
+  transition: all .28s cubic-bezier(.34,1.56,.64,1);
+}
+#cyberbot-panel.open {
+  transform: scale(1) translateY(0);
+  opacity: 1;
+  pointer-events: all;
+}
+
+/* panel header */
+#cyberbot-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 18px;
+  background: linear-gradient(135deg, rgba(0,212,170,.15), rgba(0,180,140,.08));
+  border-bottom: 1px solid rgba(0,212,170,.2);
+  flex-shrink: 0;
+}
+.cb-avatar {
+  width: 36px; height: 36px;
+  background: rgba(0,212,170,.15);
+  border: 1.5px solid rgba(0,212,170,.4);
+  border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 1.2rem;
+  animation: avatarGlow 2.5s ease-in-out infinite alternate;
+}
+@keyframes avatarGlow {
+  from { box-shadow: 0 0 6px rgba(0,212,170,.3); }
+  to   { box-shadow: 0 0 18px rgba(0,212,170,.7); }
+}
+.cb-title { flex: 1; }
+.cb-title strong { display:block; color:#fff; font-size:.9rem; }
+.cb-title small  { color: rgba(0,212,170,.7); font-size:.7rem; letter-spacing:.05em; }
+.cb-status-dot {
+  width:8px; height:8px; border-radius:50%;
+  background:#00d4aa;
+  box-shadow: 0 0 8px #00d4aa;
+  animation: blink 1.4s ease-in-out infinite;
+}
+@keyframes blink { 0%,100%{opacity:1} 50%{opacity:.3} }
+#cyberbot-close {
+  background: none; border: none; color: #6e7681;
+  font-size: 1.1rem; cursor: pointer; padding:2px 4px;
+  transition: color .15s;
+}
+#cyberbot-close:hover { color: #ff4757; }
+
+/* messages area */
+#cyberbot-messages {
+  flex: 1;
+  overflow-y: auto;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  scroll-behavior: smooth;
+}
+#cyberbot-messages::-webkit-scrollbar { width: 4px; }
+#cyberbot-messages::-webkit-scrollbar-thumb { background: rgba(0,212,170,.25); border-radius:2px; }
+
+.cb-msg {
+  display: flex;
+  gap: 8px;
+  max-width: 90%;
+  animation: msgIn .22s ease-out;
+}
+@keyframes msgIn { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:none; } }
+.cb-msg.user { align-self: flex-end; flex-direction: row-reverse; }
+.cb-msg.bot  { align-self: flex-start; }
+
+.cb-msg-icon {
+  width: 28px; height: 28px; flex-shrink:0;
+  border-radius: 50%;
+  display:flex; align-items:center; justify-content:center;
+  font-size: .9rem;
+}
+.cb-msg.bot  .cb-msg-icon { background:rgba(0,212,170,.15); border:1px solid rgba(0,212,170,.3); }
+.cb-msg.user .cb-msg-icon { background:rgba(79,195,247,.12); border:1px solid rgba(79,195,247,.25); }
+
+.cb-bubble {
+  padding: 9px 13px;
+  border-radius: 14px;
+  font-size: .84rem;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.cb-msg.bot  .cb-bubble { background:rgba(0,212,170,.08); color:#c9d1d9; border:1px solid rgba(0,212,170,.15); border-bottom-left-radius:4px; }
+.cb-msg.user .cb-bubble { background:rgba(79,195,247,.12); color:#c9d1d9; border:1px solid rgba(79,195,247,.2); border-bottom-right-radius:4px; }
+
+/* typing indicator */
+.cb-typing .cb-bubble { padding:10px 14px; }
+.cb-dots { display:inline-flex; gap:4px; }
+.cb-dots span {
+  width:6px; height:6px; border-radius:50%;
+  background:rgba(0,212,170,.6);
+  animation: dotBounce .9s ease-in-out infinite;
+}
+.cb-dots span:nth-child(2) { animation-delay:.15s; }
+.cb-dots span:nth-child(3) { animation-delay:.3s; }
+@keyframes dotBounce { 0%,80%,100%{transform:translateY(0)} 40%{transform:translateY(-7px)} }
+
+/* quick prompts */
+#cb-quick-prompts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 0 16px 10px;
+}
+.cb-quick-btn {
+  background: rgba(0,212,170,.07);
+  border: 1px solid rgba(0,212,170,.2);
+  color: rgba(0,212,170,.8);
+  border-radius: 20px;
+  padding: 4px 12px;
+  font-size: .73rem;
+  cursor: pointer;
+  transition: all .2s;
+  white-space: nowrap;
+}
+.cb-quick-btn:hover { background:rgba(0,212,170,.18); color:#00d4aa; border-color:rgba(0,212,170,.5); }
+
+/* input area */
+#cyberbot-input-area {
+  display: flex;
+  gap: 8px;
+  padding: 12px 14px;
+  border-top: 1px solid rgba(0,212,170,.15);
+  background: rgba(13,17,23,.8);
+  flex-shrink: 0;
+}
+#cyberbot-input {
+  flex: 1;
+  background: rgba(255,255,255,.05);
+  border: 1px solid rgba(0,212,170,.25);
+  border-radius: 12px;
+  color: #c9d1d9;
+  font-size: .84rem;
+  padding: 9px 14px;
+  outline: none;
+  resize: none;
+  font-family: inherit;
+  transition: border-color .2s;
+  max-height: 80px;
+}
+#cyberbot-input:focus { border-color: rgba(0,212,170,.6); }
+#cyberbot-input::placeholder { color:#4a5568; }
+#cyberbot-send {
+  width: 40px; height: 40px; flex-shrink:0;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #00d4aa, #00b896);
+  border: none; cursor: pointer; color:#000;
+  display:flex; align-items:center; justify-content:center;
+  font-size:.95rem;
+  transition: all .2s;
+  align-self: flex-end;
+}
+#cyberbot-send:hover { transform:scale(1.08); box-shadow:0 4px 14px rgba(0,212,170,.4); }
+#cyberbot-send:disabled { opacity:.4; cursor:not-allowed; transform:none; }
+
+/* ── Speech Bubble ── */
+#robot-speech-bubble {
+  position: fixed;
+  bottom: 112px;
+  right: 28px;
+  background: rgba(8, 12, 16, 0.96);
+  border: 1.5px solid rgba(0,212,170,.55);
+  border-radius: 16px 16px 4px 16px;
+  padding: 10px 18px 10px 14px;
+  color: #e6edf3;
+  font-size: .82rem;
+  font-weight: 500;
+  white-space: nowrap;
+  z-index: 10000;
+  backdrop-filter: blur(14px);
+  box-shadow: 0 10px 36px rgba(0,0,0,.55), 0 0 24px rgba(0,212,170,.12);
+  animation: bubbleAppear .45s cubic-bezier(.34,1.56,.64,1) 2s both,
+             bubbleFloat 2.8s ease-in-out 2.6s infinite;
+  transition: opacity .22s ease, transform .22s ease;
+}
+#robot-speech-bubble::after {
+  content: '';
+  position: absolute;
+  bottom: -9px;
+  right: 18px;
+  width: 0; height: 0;
+  border-left: 9px solid transparent;
+  border-right: 0 solid transparent;
+  border-top: 9px solid rgba(0,212,170,.55);
+}
+#robot-speech-bubble.hide {
+  opacity: 0 !important;
+  transform: scale(.82) translateY(8px);
+  pointer-events: none;
+}
+.bubble-text { display: inline-block; }
+@keyframes bubbleAppear {
+  from { opacity:0; transform:translateY(14px) scale(.85); }
+  to   { opacity:1; transform:translateY(0) scale(1); }
+}
+@keyframes bubbleFloat {
+  0%,100% { transform:translateY(0); }
+  50%      { transform:translateY(-5px); }
+}
+</style>
+
+<!-- Speech Bubble -->
+<div id="robot-speech-bubble">
+  <span class="bubble-text">Hi! 👋 Need any help?</span>
+</div>
+
+<!-- Robot SVG Button -->
+<div id="cyberbot-btn" onclick="toggleCyberbot()" title="Chat with CyberBot AI">
+  <svg viewBox="0 0 68 68" xmlns="http://www.w3.org/2000/svg">
+    <!-- body glow bg -->
+    <circle cx="34" cy="34" r="32" fill="rgba(0,212,170,0.08)" stroke="rgba(0,212,170,0.3)" stroke-width="1.5"/>
+    <!-- head -->
+    <rect x="18" y="14" width="32" height="24" rx="6" fill="#0d1117" stroke="#00d4aa" stroke-width="1.5"/>
+    <!-- eyes -->
+    <circle cx="27" cy="24" r="4" fill="#00d4aa" opacity=".9"/>
+    <circle cx="41" cy="24" r="4" fill="#00d4aa" opacity=".9"/>
+    <circle cx="28.5" cy="22.5" r="1.5" fill="#fff" opacity=".7"/>
+    <circle cx="42.5" cy="22.5" r="1.5" fill="#fff" opacity=".7"/>
+    <!-- mouth -->
+    <rect x="25" y="31" width="18" height="3" rx="1.5" fill="#00d4aa" opacity=".6"/>
+    <!-- antenna -->
+    <line x1="34" y1="14" x2="34" y2="8" stroke="#00d4aa" stroke-width="1.5"/>
+    <circle cx="34" cy="7" r="2.5" fill="#00d4aa"/>
+    <!-- body -->
+    <rect x="20" y="40" width="28" height="16" rx="5" fill="#0d1117" stroke="#00d4aa" stroke-width="1.5"/>
+    <!-- chest light -->
+    <circle cx="34" cy="48" r="4" fill="rgba(0,212,170,.2)" stroke="#00d4aa" stroke-width="1"/>
+    <circle cx="34" cy="48" r="2" fill="#00d4aa"/>
+    <!-- arms -->
+    <rect x="9"  y="41" width="9" height="12" rx="4" fill="#0d1117" stroke="#00d4aa" stroke-width="1.5"/>
+    <rect x="50" y="41" width="9" height="12" rx="4" fill="#0d1117" stroke="#00d4aa" stroke-width="1.5"/>
+    <!-- legs -->
+    <rect x="21" y="57" width="10" height="7" rx="3" fill="#0d1117" stroke="#00d4aa" stroke-width="1.5"/>
+    <rect x="37" y="57" width="10" height="7" rx="3" fill="#0d1117" stroke="#00d4aa" stroke-width="1.5"/>
+  </svg>
+</div>
+
+<!-- Chat Panel -->
+<div id="cyberbot-panel">
+  <!-- Header -->
+  <div id="cyberbot-header">
+    <div class="cb-avatar">🤖</div>
+    <div class="cb-title">
+      <strong>CyberBot AI</strong>
+      <small>ASSISTANT</small>
+    </div>
+    <div class="cb-status-dot"></div>
+    <button id="cyberbot-close" onclick="toggleCyberbot()" title="Close">✕</button>
+  </div>
+
+  <!-- Messages -->
+  <div id="cyberbot-messages">
+    <div class="cb-msg bot">
+      <div class="cb-msg-icon">🤖</div>
+      <div class="cb-bubble">Hi! I'm <strong>CyberBot</strong> 
+        👋<br>I've read your scan results for <strong>{{ scan.target_domain }}</strong>
+        .<br>Ask me anything about the vulnerabilities, risks, or how to fix them!
+      </div>
+    </div>
+  </div>
+
+  <!-- Quick Prompts -->
+  <div id="cb-quick-prompts">
+    <button class="cb-quick-btn" onclick="sendQuick('What is the most critical vulnerability?')">🔴 Most critical vuln?</button>
+    <button class="cb-quick-btn" onclick="sendQuick('How can I fix the HIGH risk issues?')">🔧 How to fix HIGH risks?</button>
+    <button class="cb-quick-btn" onclick="sendQuick('Explain the risk score')">📊 Explain risk score</button>
+    <button class="cb-quick-btn" onclick="sendQuick('What is OWASP?')">🌐 What is OWASP?</button>
+  </div>
+
+  <!-- Input -->
+  <div id="cyberbot-input-area">
+    <textarea id="cyberbot-input" rows="1" placeholder="Ask about this scan…" onkeydown="handleCbKey(event)"></textarea>
+    <button id="cyberbot-send" onclick="sendCyberbotMessage()" title="Send">
+      <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+        <line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/>
+      </svg>
+    </button>
+  </div>
+</div>
+
+<script>
+// ── CyberBot State ───────────────────────────────────────────────────────────
+const CB_SCAN_ID = {{ scan.id }};
+let cbOpen = false;
+
+// Cycle bubble messages
+const CB_BUBBLE_MSGS = [
+  'Hi! 👋 Need any help?',
+  '🔐 Ask about your scan!',
+  '💡 I know your vulnerabilities!',
+  '🤖 I am CyberBot AI!',
+  '🛡️ Let me explain the risks!'
+];
+let cbBubbleIdx = 0;
+function cycleBubble() {
+  const el = document.querySelector('#robot-speech-bubble .bubble-text');
+  if (!el) return;
+  cbBubbleIdx = (cbBubbleIdx + 1) % CB_BUBBLE_MSGS.length;
+  el.style.opacity = '0';
+  setTimeout(() => {
+    el.textContent = CB_BUBBLE_MSGS[cbBubbleIdx];
+    el.style.opacity = '1';
+  }, 300);
+}
+setInterval(cycleBubble, 3500);
+
+function toggleCyberbot() {
+  cbOpen = !cbOpen;
+  document.getElementById('cyberbot-panel').classList.toggle('open', cbOpen);
+  document.getElementById('cyberbot-btn').classList.toggle('open', cbOpen);
+  // Hide bubble when chat opens, show when chat closes
+  const bubble = document.getElementById('robot-speech-bubble');
+  if (cbOpen) {
+    bubble.classList.add('hide');
+    setTimeout(() => document.getElementById('cyberbot-input').focus(), 300);
+    scrollCbBottom();
+  } else {
+    bubble.classList.remove('hide');
+  }
+}
+
+function handleCbKey(e) {
+  if (e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault();
+    sendCyberbotMessage();
+  }
+}
+
+function sendQuick(text) {
+  document.getElementById('cyberbot-input').value = text;
+  sendCyberbotMessage();
+}
+
+function scrollCbBottom() {
+  const msgs = document.getElementById('cyberbot-messages');
+  msgs.scrollTop = msgs.scrollHeight;
+}
+
+function addCbMessage(role, text) {
+  const msgs = document.getElementById('cyberbot-messages');
+  const icon = role === 'user' ? '👤' : '🤖';
+  const div = document.createElement('div');
+  div.className = `cb-msg ${role}`;
+  div.innerHTML = `
+    <div class="cb-msg-icon">${icon}</div>
+    <div class="cb-bubble">${text.replace(/\n/g,'<br>').replace(/\*\*(.*?)\*\*/g,'<strong>$1</strong>')}</div>
+  `;
+  msgs.appendChild(div);
+  scrollCbBottom();
+  return div;
+}
+
+function addTyping() {
+  const msgs = document.getElementById('cyberbot-messages');
+  const div = document.createElement('div');
+  div.className = 'cb-msg bot cb-typing';
+  div.id = 'cb-typing-indicator';
+  div.innerHTML = `
+    <div class="cb-msg-icon">🤖</div>
+    <div class="cb-bubble"><div class="cb-dots"><span></span><span></span><span></span></div></div>
+  `;
+  msgs.appendChild(div);
+  scrollCbBottom();
+}
+
+function removeTyping() {
+  const t = document.getElementById('cb-typing-indicator');
+  if (t) t.remove();
+}
+
+async function sendCyberbotMessage() {
+  const input = document.getElementById('cyberbot-input');
+  const sendBtn = document.getElementById('cyberbot-send');
+  const question = input.value.trim();
+  if (!question) return;
+
+  // Hide quick prompts after first use
+  document.getElementById('cb-quick-prompts').style.display = 'none';
+
+  addCbMessage('user', question);
+  input.value = '';
+  input.style.height = 'auto';
+  sendBtn.disabled = true;
+  addTyping();
+
+  try {
+    const resp = await fetch('/chatbot/', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-CSRFToken': CB_CSRF_TOKEN
+      },
+      body: JSON.stringify({ question: question, scan_id: CB_SCAN_ID })
+    });
+
+    // Always read as text first — avoids crash if server returns HTML error page
+    const rawText = await resp.text();
+    let data;
+    try {
+      data = JSON.parse(rawText);
+    } catch (_) {
+      // Server returned HTML (Django debug page / 500)
+      removeTyping();
+      addCbMessage('bot',
+        `⚠️ Server error (HTTP ${resp.status}). Check the Django terminal for the traceback.\n` +
+        `Tip: Make sure GEMINI_API_KEY is set in settings.py.`
+      );
+      return;
+    }
+
+    removeTyping();
+    if (data.answer) {
+      addCbMessage('bot', data.answer);
+    } else {
+      addCbMessage('bot', '⚠️ ' + (data.error || 'Something went wrong. Please try again.'));
+    }
+
+  } catch (err) {
+    removeTyping();
+    // True network failure (server not running, etc.)
+    addCbMessage('bot',
+      '⚠️ Cannot reach the server. Is Django running?\nError: ' + err.message
+    );
+  } finally {
+    sendBtn.disabled = false;
+    input.focus();
+  }
+}
+
+// Auto-resize textarea
+document.getElementById('cyberbot-input').addEventListener('input', function() {
+  this.style.height = 'auto';
+  this.style.height = Math.min(this.scrollHeight, 80) + 'px';
+});
+
+// CSRF token — injected from Django template (most reliable)
+const CB_CSRF_TOKEN = '{{ csrf_token }}';
+</script>
+<!-- ════════════ END CYBERBOT ════════════ -->
+
+{% endblock %}

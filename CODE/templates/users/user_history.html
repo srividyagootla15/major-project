@@ -1,0 +1,184 @@
+{% extends "users/base.html" %}
+{% block title %}My Scan History — VulnScan Pro{% endblock %}
+
+{% block extra_head %}
+<style>
+.history-wrap {
+  background: var(--bg2);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  overflow: hidden;
+}
+.status-pill {
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 3px 10px; border-radius: 20px; font-size: .72rem;
+  font-weight: 600;
+}
+.sp-completed { background: rgba(0,212,170,.1);  color: var(--green); }
+.sp-scanning  { background: rgba(255,214,0,.1);  color: var(--yellow); }
+.sp-failed    { background: rgba(255,71,87,.1);  color: var(--red); }
+.sp-pending   { background: rgba(139,148,158,.1);color: var(--text3); }
+
+.action-btn {
+  display: inline-block; padding: 4px 12px;
+  border-radius: 6px; font-size: .75rem; font-weight: 600;
+  text-decoration: none; transition: all .2s; cursor: pointer;
+  border: none;
+}
+.action-view {
+  background: rgba(0,212,170,.1);
+  color: var(--accent);
+  border: 1px solid rgba(0,212,170,.25);
+}
+.action-view:hover { background: rgba(0,212,170,.2); color: var(--accent); }
+.action-del {
+  background: rgba(255,71,87,.08);
+  color: var(--red);
+  border: 1px solid rgba(255,71,87,.2);
+}
+.action-del:hover { background: rgba(255,71,87,.18); }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container">
+
+  <!-- Header -->
+  <div class="page-header" style="display:flex; justify-content:space-between; align-items:center;">
+    <div>
+      <h1>📊 My Scan History</h1>
+      <p>All vulnerability scans performed by your account</p>
+    </div>
+    <a href="{% url 'index' %}" class="btn btn-primary">
+      <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/>
+      </svg>
+      New Scan
+    </a>
+  </div>
+
+  <!-- Stats -->
+  <div class="grid-4" style="margin-bottom:1.5rem;">
+
+    <div class="stat-card">
+      <div class="label">Total Scans</div>
+      <div class="value stat-accent">{{ stats.total }}</div>
+    </div>
+
+    <div class="stat-card">
+      <div class="label">Completed</div>
+      <div class="value stat-accent">{{ stats.completed }}</div>
+    </div>
+
+    <div class="stat-card">
+      <div class="label">Critical / High</div>
+      <div class="value stat-red">{{ stats.critical }} / {{ stats.high }}</div>
+    </div>
+
+    <div class="stat-card">
+      <div class="label">Latest Scan</div>
+      <div class="value stat-blue">
+        {% if stats.latest %}
+          {{ stats.latest.created_at|date:"d M" }}
+        {% else %}
+          --
+        {% endif %}
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Table -->
+  <div class="history-wrap">
+    <table class="table">
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>Target</th>
+          <th>Status</th>
+          <th>Risk Level</th>
+          <th>Score</th>
+          <th>Vulns</th>
+          <th>Date</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for scan in scans %}
+        <tr>
+
+          <td style="color:var(--text3); font-family:var(--mono);">{{ forloop.counter }}</td>
+
+          <!-- Target -->
+          <td>
+            <div style="font-family:var(--mono); font-size:.85rem; color:var(--text);">{{ scan.target_domain }}</div>
+            <div style="font-size:.72rem; color:var(--text3);">{{ scan.target_url|truncatechars:45 }}</div>
+          </td>
+
+          <!-- Status -->
+          <td>
+            <span class="status-pill sp-{{ scan.status }}">
+              {% if scan.status == "scanning" %}<span class="dot-live"></span>{% endif %}
+              {{ scan.status }}
+            </span>
+          </td>
+
+          <!-- Risk Level -->
+          <td>
+            {% if scan.risk_level %}
+              <span class="badge badge-{{ scan.risk_level }}">{{ scan.risk_level }}</span>
+            {% else %}
+              <span style="color:var(--text3);">—</span>
+            {% endif %}
+          </td>
+
+          <!-- Score -->
+          <td>
+            <div style="display:flex; align-items:center; gap:6px;">
+              <div style="width:50px; height:4px; background:var(--border); border-radius:2px; overflow:hidden;">
+                <div style="width:{{ scan.risk_score }}%; height:100%; border-radius:2px;
+                  background:{% if scan.risk_level == 'CRITICAL' %}#ff4757{% elif scan.risk_level == 'HIGH' %}#ff7043{% elif scan.risk_level == 'MEDIUM' %}#ffd600{% else %}#00d4aa{% endif %};"></div>
+              </div>
+              <span style="font-family:var(--mono); font-size:.8rem; color:var(--text2);">{{ scan.risk_score }}</span>
+            </div>
+          </td>
+
+          <!-- Vulns -->
+          <td style="font-family:var(--mono); color:var(--text2);">{{ scan.vulnerability_count }}</td>
+
+          <!-- Date -->
+          <td style="font-size:.78rem; color:var(--text3);">
+            {{ scan.created_at|date:"d M Y" }}<br>{{ scan.created_at|date:"H:i" }}
+          </td>
+
+          <!-- Actions -->
+          <td>
+            <div style="display:flex; gap:.4rem; align-items:center;">
+              {% if scan.status == "completed" %}
+              <a href="{% url 'scan_report' scan.id %}" class="action-btn action-view">Report</a>
+              {% endif %}
+              <a href="{% url 'delete_scan' scan.id %}"
+                 onclick="return confirm('Delete this scan record?')"
+                 class="action-btn action-del">✕</a>
+            </div>
+          </td>
+
+        </tr>
+        {% empty %}
+        <tr>
+          <td colspan="8" style="text-align:center; padding:3rem 1rem; color:var(--text3);">
+            <svg width="40" height="40" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"
+                 style="display:block; margin:0 auto 1rem; color:var(--text3);">
+              <circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/>
+            </svg>
+            <div style="font-size:.95rem; color:var(--text2); margin-bottom:.5rem;">No scans found for your account</div>
+            <div style="font-size:.82rem;">Run a scan from the <a href="{% url 'index' %}">Scanner</a> page to see results here.</div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+</div>
+{% endblock %}

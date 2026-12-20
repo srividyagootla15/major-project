@@ -1,0 +1,603 @@
+{% extends 'base.html' %}
+
+{% block title %}Register — VulnDetect Pro{% endblock %}
+
+{% block extra_css %}
+<style>
+/* ══════════════════════════════════════
+   REGISTER PAGE  — green accent theme
+══════════════════════════════════════ */
+.login-page {
+  min-height: calc(100vh - 64px);
+  display: flex;
+  align-items: stretch;
+}
+
+/* ── LEFT PANEL ───────────────────────── */
+.left-panel {
+  display: none;
+  flex-direction: column;
+  justify-content: center;
+  padding: 4rem 3rem;
+  border-right: 1px solid var(--line2);
+  flex: 1;
+  position: relative;
+  overflow: hidden;
+}
+@media(min-width: 992px) { .left-panel { display: flex; } }
+
+.left-panel::before {
+  content: '';
+  position: absolute; inset: 0; pointer-events: none;
+  background:
+    radial-gradient(ellipse 65% 50% at 20% 30%, rgba(13,255,110,0.05) 0%, transparent 65%),
+    radial-gradient(ellipse 45% 40% at 80% 75%, rgba(0,229,255,0.04) 0%, transparent 65%);
+}
+
+.lp-eyebrow {
+  font-family: var(--mono);
+  font-size: 0.6rem; letter-spacing: 0.22em;
+  color: var(--w3); margin-bottom: 1.4rem;
+  display: flex; align-items: center; gap: 8px;
+}
+.lp-eyebrow::before { content: '//'; color: var(--g); opacity: 0.6; }
+
+.lp-title {
+  font-family: var(--head);
+  font-size: 2.2rem; font-weight: 700;
+  color: var(--w); line-height: 1.15;
+  margin-bottom: 1rem; letter-spacing: -0.02em;
+}
+.lp-title span { color: var(--g); display: block; }
+
+.lp-desc {
+  font-size: 0.88rem; color: var(--w2);
+  line-height: 1.78; margin-bottom: 2.5rem; max-width: 380px;
+}
+
+/* Feature list */
+.feature-list {
+  list-style: none;
+  display: flex; flex-direction: column; gap: 0;
+  margin-bottom: 2.5rem;
+}
+.feature-list li {
+  display: flex; align-items: center; gap: 12px;
+  padding: 0.75rem 0;
+  border-bottom: 1px solid var(--line);
+  font-family: var(--mono); font-size: 0.72rem;
+  color: var(--w3); letter-spacing: 0.04em;
+  transition: color 0.2s;
+}
+.feature-list li:last-child { border-bottom: none; }
+.feature-list li:hover { color: var(--w2); }
+
+.fl-icon { flex-shrink: 0; }
+.fli-g   { color: var(--g); }
+.fli-cy  { color: var(--cy); }
+.fli-y   { color: var(--yel); }
+.fli-r   { color: var(--red); }
+.fli-o   { color: var(--ora); }
+
+/* Info box */
+.info-box {
+  background: rgba(13,255,110,0.03);
+  border: 1px solid rgba(13,255,110,0.18);
+  padding: 1.2rem 1.4rem;
+}
+.ib-label {
+  font-family: var(--mono); font-size: 0.58rem;
+  letter-spacing: 0.2em; text-transform: uppercase;
+  color: var(--w3); margin-bottom: 0.6rem;
+  display: flex; align-items: center; gap: 8px;
+}
+.ib-label::before { content: '//'; color: var(--g); opacity: 0.5; }
+.ib-text { font-size: 0.8rem; color: var(--w2); line-height: 1.68; }
+
+/* ── RIGHT PANEL ──────────────────────── */
+.right-panel {
+  display: flex; align-items: center; justify-content: center;
+  padding: 3rem 2rem; width: 100%;
+}
+@media(min-width: 992px) { .right-panel { width: 520px; flex-shrink: 0; } }
+
+/* ── AUTH CARD ────────────────────────── */
+.auth-card {
+  width: 100%; max-width: 460px;
+  background: var(--bg2); border: 1px solid var(--line2);
+  position: relative; overflow: hidden;
+}
+
+.auth-card::before {
+  content: '';
+  position: absolute; top: 0; left: 0; right: 0; height: 2px;
+  background: linear-gradient(90deg, transparent, var(--g), var(--cy), transparent);
+  animation: borderFlow 3.5s linear infinite;
+  background-size: 200% 100%;
+}
+@keyframes borderFlow { 0%{background-position:-100% 0} 100%{background-position:200% 0} }
+
+.auth-card::after {
+  content: '';
+  position: absolute; top: 0; right: 0;
+  width: 0; height: 0; border-style: solid;
+  border-width: 0 26px 26px 0;
+  border-color: transparent var(--bg) transparent transparent;
+}
+
+/* Card header */
+.card-header {
+  padding: 2.2rem 2.4rem 1.8rem;
+  text-align: center;
+  border-bottom: 1px solid var(--line2);
+}
+
+.icon-ring {
+  width: 64px; height: 64px; margin: 0 auto 1.4rem;
+  position: relative; display: flex; align-items: center; justify-content: center;
+}
+.icon-ring-outer {
+  position: absolute; inset: 0;
+  border: 1px solid rgba(13,255,110,0.3);
+  clip-path: polygon(50% 0%,100% 25%,100% 75%,50% 100%,0% 75%,0% 25%);
+  animation: ringPulse 2.5s ease-in-out infinite;
+}
+@keyframes ringPulse { 0%,100%{opacity:0.3} 50%{opacity:0.9} }
+.icon-ring-inner {
+  width: 44px; height: 44px;
+  background: rgba(13,255,110,0.06);
+  border: 1px solid rgba(13,255,110,0.25);
+  clip-path: polygon(50% 0%,100% 25%,100% 75%,50% 100%,0% 75%,0% 25%);
+  display: flex; align-items: center; justify-content: center;
+}
+
+.header-badge {
+  display: inline-flex; align-items: center; gap: 8px;
+  font-family: var(--mono); font-size: 0.58rem; font-weight: 700;
+  letter-spacing: 0.2em; text-transform: uppercase;
+  color: var(--g);
+  border: 1px solid rgba(13,255,110,0.28);
+  background: rgba(13,255,110,0.05);
+  padding: 4px 12px; margin-bottom: 1rem;
+}
+.header-badge .dot {
+  width: 5px; height: 5px; background: var(--g);
+  border-radius: 50%; animation: blink 1.6s step-end infinite;
+}
+
+.card-title {
+  font-family: var(--head); font-size: 1.55rem; font-weight: 700;
+  color: var(--w); letter-spacing: -0.01em; margin-bottom: 5px; line-height: 1.1;
+}
+.card-title span { color: var(--g); }
+
+.card-sub { font-family: var(--mono); font-size: 0.66rem; color: var(--w3); letter-spacing: 0.07em; }
+
+/* Card body */
+.card-body { padding: 2rem 2.4rem 2.4rem; }
+
+/* Flash messages */
+.messages { list-style: none; margin-bottom: 1.4rem; display: flex; flex-direction: column; gap: 8px; }
+.msg { font-family: var(--mono); font-size: 0.7rem; padding: 10px 14px; border-left: 2px solid; letter-spacing: 0.04em; }
+.msg          { background: rgba(255,26,60,0.06); border-color: var(--red); color: #ff7080; }
+.msg.success  { background: rgba(13,255,110,0.05); border-color: var(--g); color: var(--g3); }
+.msg.warning  { background: rgba(255,214,0,0.05); border-color: var(--yel); color: #ffe066; }
+.msg.info     { background: rgba(0,229,255,0.05); border-color: var(--cy); color: #80f0ff; }
+
+/* Field */
+.field { margin-bottom: 1.3rem; }
+.field label {
+  display: flex; align-items: center; gap: 8px;
+  font-family: var(--mono); font-size: 0.6rem; font-weight: 700;
+  letter-spacing: 0.18em; text-transform: uppercase;
+  color: var(--w3); margin-bottom: 8px; transition: color 0.18s;
+}
+.field:focus-within label { color: var(--g); }
+
+.req-star { color: var(--red); }
+.opt-tag  { color: var(--w3); font-size: 0.58rem; letter-spacing: 0.06em; opacity: 0.6; }
+
+.input-wrap { position: relative; }
+
+.field input,
+.field textarea {
+  width: 100%;
+  background: var(--bg3); border: 1px solid var(--line2);
+  color: var(--w); font-family: var(--mono); font-size: 0.85rem;
+  padding: 12px 14px 12px 42px; outline: none;
+  transition: border-color 0.18s, background 0.18s, box-shadow 0.18s;
+  clip-path: polygon(0 0,calc(100% - 8px) 0,100% 8px,100% 100%,0 100%);
+}
+.field textarea {
+  min-height: 80px; resize: vertical;
+  padding-top: 12px; padding-left: 42px;
+  clip-path: none;
+  font-size: 0.82rem; line-height: 1.6;
+}
+.field input::placeholder,
+.field textarea::placeholder { color: var(--w3); }
+.field input:focus,
+.field textarea:focus {
+  border-color: rgba(13,255,110,0.5);
+  background: var(--bg4);
+  box-shadow: 0 0 0 1px rgba(13,255,110,0.1), 0 0 18px rgba(13,255,110,0.05);
+}
+.field input.has-toggle { padding-right: 40px; }
+
+.input-icon {
+  position: absolute; left: 13px; top: 50%;
+  transform: translateY(-50%);
+  color: var(--w3); pointer-events: none; z-index: 2; transition: color 0.18s;
+}
+.input-icon-top {
+  position: absolute; left: 13px; top: 14px;
+  color: var(--w3); pointer-events: none; z-index: 2; transition: color 0.18s;
+}
+.field:focus-within .input-icon,
+.field:focus-within .input-icon-top { color: var(--g); }
+
+.pw-toggle {
+  position: absolute; right: 13px; top: 50%; transform: translateY(-50%);
+  background: none; border: none; cursor: pointer;
+  color: var(--w3); padding: 4px; transition: color 0.18s; z-index: 2;
+}
+.pw-toggle:hover { color: var(--g); }
+
+.field-error {
+  font-family: var(--mono); font-size: 0.62rem;
+  color: var(--red); margin-top: 6px;
+  display: flex; align-items: center; gap: 6px; letter-spacing: 0.04em;
+}
+.field-error::before { content: '✗'; }
+
+/* Password strength */
+.pwd-bar-wrap {
+  height: 3px; background: var(--line2); margin-top: 6px;
+}
+.pwd-bar-fill {
+  height: 100%; width: 0%; transition: all 0.3s;
+}
+.pwd-hint {
+  font-family: var(--mono); font-size: 0.58rem;
+  letter-spacing: 0.14em; color: var(--w3);
+  margin-top: 5px; text-transform: uppercase;
+}
+
+/* Submit */
+.btn-register {
+  width: 100%; padding: 14px;
+  background: var(--g); color: var(--bg);
+  border: none; font-family: var(--head);
+  font-size: 0.82rem; font-weight: 700;
+  letter-spacing: 0.14em; text-transform: uppercase;
+  cursor: pointer; transition: all 0.22s;
+  clip-path: polygon(0 0,calc(100% - 10px) 0,100% 10px,100% 100%,10px 100%,0 calc(100% - 10px));
+  display: flex; align-items: center; justify-content: center; gap: 10px;
+  box-shadow: 0 0 30px rgba(13,255,110,0.2);
+  position: relative; overflow: hidden; margin-top: 0.5rem;
+}
+.btn-register::before {
+  content: '';
+  position: absolute; top: 0; left: -100%; width: 60%; height: 100%;
+  background: linear-gradient(90deg,transparent,rgba(255,255,255,0.14),transparent);
+  animation: btnShine 3s ease-in-out infinite;
+}
+@keyframes btnShine { 0%{left:-60%} 100%{left:160%} }
+.btn-register:hover {
+  background: #2bff88;
+  box-shadow: 0 0 50px rgba(13,255,110,0.42);
+  transform: translateY(-1px);
+}
+
+/* Divider */
+.divider { display:flex; align-items:center; gap:12px; margin:1.8rem 0 1.5rem; }
+.divider::before,.divider::after { content:''; flex:1; height:1px; background:var(--line2); }
+.divider span { font-family:var(--mono); font-size:0.58rem; color:var(--w3); letter-spacing:0.12em; }
+
+/* Auth links */
+.card-foot { text-align: center; }
+.card-foot p { font-family:var(--mono); font-size:0.68rem; color:var(--w3); margin-bottom:8px; letter-spacing:0.05em; }
+.card-foot a { color:var(--g); transition:color 0.15s; }
+.card-foot a:hover { color:var(--g3); }
+.card-foot a.lnk-admin { color:var(--yel); }
+.card-foot a.lnk-admin:hover { color:#ffe033; }
+
+/* Security notice */
+.sec-notice {
+  display: flex; align-items: flex-start; gap: 10px;
+  margin-top: 1.8rem; padding: 12px 14px;
+  background: rgba(13,255,110,0.03);
+  border: 1px solid rgba(13,255,110,0.12);
+  font-family: var(--mono); font-size: 0.62rem;
+  color: var(--w3); line-height: 1.7; letter-spacing: 0.04em;
+}
+.sec-notice svg { flex-shrink: 0; margin-top: 1px; color: var(--g); opacity: 0.6; }
+</style>
+{% endblock extra_css %}
+
+
+{% block content %}
+<div class="login-page">
+
+  <!-- ══ LEFT PANEL ══════════════════════ -->
+  <div class="left-panel">
+
+    <div class="lp-eyebrow">CREATE YOUR ACCOUNT</div>
+
+    <h2 class="lp-title">
+      Join the<br>
+      <span>VulnDetect Platform</span>
+    </h2>
+
+    <p class="lp-desc">
+      Register to access your VulnDetect Pro dashboard. Run AI-powered
+      vulnerability scans, track your security posture over time, and
+      receive Gemini-enriched remediation reports.
+    </p>
+
+    <ul class="feature-list">
+      <li>
+        <svg class="fl-icon fli-g" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+        Automated Deep Vulnerability Scanning
+      </li>
+      <li>
+        <svg class="fl-icon fli-cy" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 1v4M12 19v4M4.22 4.22l2.83 2.83M16.95 16.95l2.83 2.83M1 12h4M19 12h4M4.22 19.78l2.83-2.83M16.95 7.05l2.83-2.83"/></svg>
+        Gemini AI + FAISS Threat Intelligence
+      </li>
+      <li>
+        <svg class="fl-icon fli-y" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+        Instant Alert &amp; PDF Report Generation
+      </li>
+      <li>
+        <svg class="fl-icon fli-g" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+        OWASP Top 10 + CVSS 3.1 Coverage
+      </li>
+      <li>
+        <svg class="fl-icon fli-o" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+        Scan History, Diffs &amp; Analytics Dashboard
+      </li>
+    </ul>
+
+    <div class="info-box">
+      <div class="ib-label">SECURE REGISTRATION</div>
+      <div class="ib-text">
+        Your data is encrypted and protected. Account creation grants standard user
+        access. Admin privileges are assigned separately by the system administrator.
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ══ RIGHT PANEL ═════════════════════ -->
+  <div class="right-panel">
+    <div class="auth-card">
+
+      <!-- Header -->
+      <div class="card-header">
+        <div class="icon-ring">
+          <div class="icon-ring-outer"></div>
+          <div class="icon-ring-inner">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--g)" stroke-width="2">
+              <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/>
+              <circle cx="9" cy="7" r="4"/>
+              <line x1="19" y1="8" x2="19" y2="14"/>
+              <line x1="22" y1="11" x2="16" y2="11"/>
+            </svg>
+          </div>
+        </div>
+        <div class="header-badge">
+          <span class="dot"></span>
+          NEW ACCOUNT
+        </div>
+        <div class="card-title">Create <span>Account</span></div>
+        <div class="card-sub">// Join VulnDetect Pro today</div>
+      </div>
+
+      <!-- Body -->
+      <div class="card-body">
+
+        {% if messages %}
+        <ul class="messages">
+          {% for msg in messages %}
+          <li class="msg {{ msg.tags }}">{{ msg }}</li>
+          {% endfor %}
+        </ul>
+        {% endif %}
+
+        <form method="POST" action="{% url 'register' %}">
+          {% csrf_token %}
+
+          <!-- Username -->
+          <div class="field">
+            <label for="username">
+              <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+              Identifier // Username <span class="req-star">*</span>
+            </label>
+            <div class="input-wrap">
+              <input
+                type="text" id="username" name="username"
+                placeholder="Choose a username"
+                value="{{ form_data.username|default:'' }}"
+                autocomplete="username" required
+              >
+              <svg class="input-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+            </div>
+            {% if form.username.errors %}<div class="field-error">{{ form.username.errors.0 }}</div>{% endif %}
+          </div>
+
+          <!-- Email -->
+          <div class="field">
+            <label for="email">
+              <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
+              Contact // Email Address <span class="req-star">*</span>
+            </label>
+            <div class="input-wrap">
+              <input
+                type="email" id="email" name="email"
+                placeholder="your@email.com"
+                value="{{ form_data.email|default:'' }}"
+                autocomplete="email" required
+              >
+              <svg class="input-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
+            </div>
+            {% if form.email.errors %}<div class="field-error">{{ form.email.errors.0 }}</div>{% endif %}
+          </div>
+
+          <!-- Mobile -->
+          <div class="field">
+            <label for="mobile">
+              <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
+              Contact // Mobile Number <span class="req-star">*</span>
+            </label>
+            <div class="input-wrap">
+              <input
+                type="tel" id="mobile" name="mobile"
+                placeholder="Enter your mobile number"
+                value="{{ form_data.mobile|default:'' }}"
+                pattern="[0-9+\-\s]{7,15}"
+                title="Enter a valid mobile number" required
+              >
+              <svg class="input-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
+            </div>
+            {% if form.mobile.errors %}<div class="field-error">{{ form.mobile.errors.0 }}</div>{% endif %}
+          </div>
+
+          <!-- Address -->
+          <div class="field">
+            <label for="address">
+              <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+              Location // Address <span class="opt-tag">(OPTIONAL)</span>
+            </label>
+            <div class="input-wrap">
+              <textarea id="address" name="address" placeholder="Enter your address">{{ form_data.address|default:'' }}</textarea>
+              <svg class="input-icon-top" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+            </div>
+          </div>
+
+          <!-- Password -->
+          <div class="field">
+            <label for="pwd1">
+              <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+              Authentication // Password <span class="req-star">*</span>
+            </label>
+            <div class="input-wrap">
+              <input
+                type="password" id="pwd1" name="password1"
+                class="has-toggle"
+                placeholder="Min. 6 characters"
+                oninput="checkStrength(this.value)"
+                autocomplete="new-password" required
+              >
+              <svg class="input-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+              <button type="button" class="pw-toggle" id="toggle1" aria-label="Toggle">
+                <svg id="eye1" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>
+                </svg>
+              </button>
+            </div>
+            <div class="pwd-bar-wrap"><div class="pwd-bar-fill" id="pwdFill"></div></div>
+            <div class="pwd-hint" id="pwdHint">ENTER A PASSWORD</div>
+            {% if form.password1.errors %}<div class="field-error">{{ form.password1.errors.0 }}</div>{% endif %}
+          </div>
+
+          <!-- Confirm Password -->
+          <div class="field">
+            <label for="pwd2">
+              <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+              Authentication // Confirm Password <span class="req-star">*</span>
+            </label>
+            <div class="input-wrap">
+              <input
+                type="password" id="pwd2" name="password2"
+                class="has-toggle"
+                placeholder="Repeat your password"
+                autocomplete="new-password" required
+              >
+              <svg class="input-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+              <button type="button" class="pw-toggle" id="toggle2" aria-label="Toggle">
+                <svg id="eye2" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>
+                </svg>
+              </button>
+            </div>
+            {% if form.password2.errors %}<div class="field-error">{{ form.password2.errors.0 }}</div>{% endif %}
+          </div>
+
+          <button type="submit" class="btn-register">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+              <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/>
+              <circle cx="9" cy="7" r="4"/>
+              <line x1="19" y1="8" x2="19" y2="14"/>
+              <line x1="22" y1="11" x2="16" y2="11"/>
+            </svg>
+            CREATE ACCOUNT
+          </button>
+        </form>
+
+        <div class="divider"><span>// ACCESS ROUTES</span></div>
+
+        <div class="card-foot">
+          <p>Already have an account?&nbsp;<a href="{% url 'user_login' %}">Sign in here →</a></p>
+          <p>Admin access?&nbsp;<a href="{% url 'admin_login' %}" class="lnk-admin">Admin Login →</a></p>
+          <p><a href="{% url 'home' %}">← Back to Home</a></p>
+        </div>
+
+        <div class="sec-notice">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+          </svg>
+          Secure registration. Credentials are encrypted. Account activity is monitored and logged.
+        </div>
+
+      </div><!-- /.card-body -->
+    </div><!-- /.auth-card -->
+  </div><!-- /.right-panel -->
+
+</div><!-- /.login-page -->
+{% endblock content %}
+
+
+{% block extra_js %}
+<script>
+/* ── Password toggle ────────────────── */
+function makePwToggle(inputId, btnId, svgId) {
+  const inp = document.getElementById(inputId);
+  const svg = document.getElementById(svgId);
+  const eyeOpen   = `<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>`;
+  const eyeClosed = `<path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/>`;
+  document.getElementById(btnId).addEventListener('click', () => {
+    const show = inp.type === 'password';
+    inp.type = show ? 'text' : 'password';
+    svg.innerHTML = show ? eyeClosed : eyeOpen;
+    document.getElementById(btnId).style.color = show ? 'var(--g)' : '';
+  });
+}
+makePwToggle('pwd1', 'toggle1', 'eye1');
+makePwToggle('pwd2', 'toggle2', 'eye2');
+
+/* ── Password strength meter ────────── */
+function checkStrength(val) {
+  const fill = document.getElementById('pwdFill');
+  const hint = document.getElementById('pwdHint');
+  let score = 0;
+  if (val.length >= 6)          score++;
+  if (val.length >= 10)         score++;
+  if (/[A-Z]/.test(val))        score++;
+  if (/[0-9]/.test(val))        score++;
+  if (/[^A-Za-z0-9]/.test(val)) score++;
+  const levels = [
+    { pct: '0%',   color: 'transparent',  text: 'ENTER A PASSWORD'  },
+    { pct: '20%',  color: 'var(--red)',    text: 'VERY WEAK'         },
+    { pct: '40%',  color: 'var(--ora)',    text: 'WEAK'              },
+    { pct: '60%',  color: 'var(--yel)',    text: 'FAIR'              },
+    { pct: '80%',  color: 'var(--cy)',     text: 'STRONG'            },
+    { pct: '100%', color: 'var(--g)',      text: 'VERY STRONG ✓'     },
+  ];
+  const l = levels[score];
+  fill.style.width      = l.pct;
+  fill.style.background = l.color;
+  hint.textContent      = l.text;
+  hint.style.color      = score === 0 ? 'var(--w3)' : l.color;
+}
+</script>
+{% endblock extra_js %}

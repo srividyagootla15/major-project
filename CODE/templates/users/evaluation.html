@@ -1,0 +1,276 @@
+{% extends 'users/base.html' %}
+{% block title %}Model Evaluation — VulnScan Pro{% endblock %}
+
+{% block extra_head %}
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+.eval-hero{background:var(--bg2);border-bottom:1px solid var(--border);padding:2rem;margin-bottom:2rem;}
+.eval-hero h1{color:#fff;font-size:1.4rem;margin-bottom:.3rem;}
+.eval-hero p{color:var(--text3);font-size:.85rem;max-width:620px;}
+.metric-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin-bottom:2rem;}
+.metric-card{background:var(--bg2);border:1px solid var(--border);border-radius:10px;padding:1.25rem;text-align:center;}
+.metric-val{font-size:2rem;font-weight:700;font-family:var(--mono);}
+.metric-label{font-size:.75rem;color:var(--text3);margin-top:4px;}
+.metric-sub{font-size:.7rem;color:var(--text2);margin-top:2px;}
+.chart-wrap{position:relative;height:240px;}
+.chart-wrap-timing{position:relative;height:260px;}
+.run-btn{background:var(--accent);color:#000;border:none;padding:.75rem 2rem;border-radius:8px;font-size:.9rem;font-weight:600;cursor:pointer;display:flex;align-items:center;gap:.5rem;transition:opacity .2s;}
+.run-btn:disabled{opacity:.5;cursor:not-allowed;}
+.progress-bar-wrap{background:var(--bg3);border-radius:4px;height:6px;margin-top:1rem;display:none;}
+.progress-bar{height:6px;border-radius:4px;background:var(--accent);transition:width .3s;width:0%;}
+.result-table{width:100%;border-collapse:collapse;font-size:.78rem;}
+.result-table th{text-align:left;padding:8px 10px;border-bottom:1px solid var(--border);color:var(--text3);font-weight:500;}
+.result-table td{padding:6px 10px;border-bottom:1px solid var(--border2,#1e2d3d);color:var(--text2);}
+.result-table tr:hover td{background:var(--bg3);}
+.outcome-TP{color:#00d4aa;font-weight:600;}
+.outcome-TN{color:#4fc3f7;font-weight:600;}
+.outcome-FP{color:#ffd600;}
+.outcome-FN{color:#ff4757;font-weight:600;}
+.conf-matrix{display:grid;grid-template-columns:1fr 1fr;gap:8px;max-width:340px;}
+.cm-cell{border-radius:8px;padding:1rem;text-align:center;}
+.cm-tp{background:rgba(0,212,170,.15);border:1px solid rgba(0,212,170,.3);}
+.cm-tn{background:rgba(79,195,247,.15);border:1px solid rgba(79,195,247,.3);}
+.cm-fp{background:rgba(255,214,0,.1);border:1px solid rgba(255,214,0,.2);}
+.cm-fn{background:rgba(255,71,87,.12);border:1px solid rgba(255,71,87,.25);}
+.cm-num{font-size:1.8rem;font-weight:700;font-family:var(--mono);}
+.cm-label{font-size:.7rem;color:var(--text3);margin-top:2px;}
+#results-section{display:none;}
+.paper-note{font-size:.78rem;color:var(--text3);background:rgba(0,212,170,.06);border:1px solid rgba(0,212,170,.12);border-radius:6px;padding:.75rem 1rem;margin-bottom:1.5rem;}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="eval-hero">
+  <div class="container" style="padding:0;">
+    <h1>🔬 Model Evaluation Module</h1>
+    <p>Reproduces the paper's 90-sample accuracy evaluation (50 vulnerability + 40 non-vulnerability samples, bilingual EN/ZH). Measures classification accuracy, precision, recall, F1, and per-sample LLM processing time matching Fig. 4 methodology.</p>
+  </div>
+</div>
+
+<div class="container">
+  <div class="paper-note">
+    📄 <strong>Paper reference:</strong> LLM-EduAttackGraph (IEEE IoT Journal, 2026) reports <strong>accuracy</strong> on a 90-sample test set (50 vuln + 40 non-vuln, 25 EN + 25 ZH each) using DeepSeek + BGE embeddings. This module replicates that evaluation with the project's Gemini + sentence-transformers stack.
+  </div>
+
+  <div style="display:flex;align-items:center;gap:1rem;margin-bottom:1.5rem;flex-wrap:wrap;">
+    <button class="run-btn" id="run-btn" onclick="runEval()">
+      <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+      Run 90-Sample Evaluation
+    </button>
+    <div style="color:var(--text3);font-size:.82rem;" id="run-status">Click to start evaluation — this may take 30–90 seconds</div>
+  </div>
+  <div class="progress-bar-wrap" id="progress-wrap">
+    <div class="progress-bar" id="progress-bar"></div>
+  </div>
+
+  <div id="results-section">
+    <!-- Metric cards -->
+    <div class="metric-grid" id="metrics-grid"></div>
+
+    <!-- Confusion matrix + charts row -->
+    <div class="grid-2" style="margin-bottom:2rem;">
+      <div class="card">
+        <div class="section-title">Confusion Matrix</div>
+        <div class="conf-matrix" id="conf-matrix">
+          <div class="cm-cell cm-tp"><div class="cm-num" id="cm-tp">—</div><div class="cm-label">True Positive</div></div>
+          <div class="cm-cell cm-fp"><div class="cm-num" id="cm-fp">—</div><div class="cm-label">False Positive</div></div>
+          <div class="cm-cell cm-fn"><div class="cm-num" id="cm-fn">—</div><div class="cm-label">False Negative</div></div>
+          <div class="cm-cell cm-tn"><div class="cm-num" id="cm-tn">—</div><div class="cm-label">True Negative</div></div>
+        </div>
+        <div style="margin-top:1rem;font-size:.75rem;color:var(--text3);">Predicted → cols &nbsp;|&nbsp; Actual → rows</div>
+      </div>
+      <div class="card">
+        <div class="section-title">Accuracy vs Paper Benchmark</div>
+        <div class="chart-wrap"><canvas id="accuracyChart"></canvas></div>
+      </div>
+    </div>
+
+    <!-- Timing charts (matches paper Fig. 4a and 4b) -->
+    <div class="grid-2" style="margin-bottom:2rem;">
+      <div class="card">
+        <div class="section-title">Processing Time — Vulnerability Samples <span style="font-size:.72rem;color:var(--text3);">(Fig. 4a equivalent)</span></div>
+        <div class="chart-wrap-timing"><canvas id="vulnTimeChart"></canvas></div>
+      </div>
+      <div class="card">
+        <div class="section-title">Processing Time — Non-Vulnerability Samples <span style="font-size:.72rem;color:var(--text3);">(Fig. 4b equivalent)</span></div>
+        <div class="chart-wrap-timing"><canvas id="nonVulnTimeChart"></canvas></div>
+      </div>
+    </div>
+
+    <!-- Per-sample results table -->
+    <div class="card" style="margin-bottom:2rem;">
+      <div class="section-title">Per-Sample Results</div>
+      <div style="overflow-x:auto;">
+        <table class="result-table" id="result-table">
+          <thead>
+            <tr>
+              <th>ID</th><th>Lang</th><th>Category</th><th>Actual</th><th>Predicted</th>
+              <th>Outcome</th><th>Similarity</th><th>Top Match</th><th>Time (s)</th>
+            </tr>
+          </thead>
+          <tbody id="result-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const cGrid = '#1e2d3d', cTick = '#6e7681';
+
+function runEval() {
+  const btn = document.getElementById('run-btn');
+  const status = document.getElementById('run-status');
+  const progressWrap = document.getElementById('progress-wrap');
+  const progressBar = document.getElementById('progress-bar');
+  btn.disabled = true;
+  status.textContent = 'Running evaluation…';
+  progressWrap.style.display = 'block';
+
+  // Fake progress animation while waiting
+  let prog = 0;
+  const ticker = setInterval(() => {
+    prog = Math.min(prog + Math.random() * 4, 88);
+    progressBar.style.width = prog + '%';
+  }, 800);
+
+  fetch('/evaluation/run/')
+    .then(r => r.json())
+    .then(resp => {
+      clearInterval(ticker);
+      progressBar.style.width = '100%';
+      if (resp.status === 'ok') {
+        renderResults(resp.data);
+        status.textContent = 'Evaluation complete.';
+      } else {
+        status.textContent = 'Error: ' + resp.message;
+      }
+      btn.disabled = false;
+    })
+    .catch(e => {
+      clearInterval(ticker);
+      status.textContent = 'Request failed: ' + e;
+      btn.disabled = false;
+    });
+}
+
+function renderResults(data) {
+  document.getElementById('results-section').style.display = 'block';
+
+  // Confusion matrix
+  document.getElementById('cm-tp').textContent = data.tp;
+  document.getElementById('cm-fp').textContent = data.fp;
+  document.getElementById('cm-fn').textContent = data.fn;
+  document.getElementById('cm-tn').textContent = data.tn;
+
+  // Metric cards
+  const metrics = [
+    { val: data.accuracy + '%',  label: 'Accuracy',  sub: '90 samples', colour: data.accuracy >= 90 ? '#00d4aa' : '#ffd600' },
+    { val: data.precision + '%', label: 'Precision',  sub: 'TP / (TP+FP)', colour: '#4fc3f7' },
+    { val: data.recall + '%',    label: 'Recall',     sub: 'TP / (TP+FN)', colour: '#534AB7' },
+    { val: data.f1 + '%',        label: 'F1 Score',   sub: 'Harmonic mean', colour: '#ff7043' },
+    { val: data.vuln_avg_time + 's', label: 'Avg Vuln Time',    sub: 'Paper: ~79s (with search)', colour: '#8b949e' },
+    { val: data.non_vuln_avg_time + 's', label: 'Avg Non-Vuln Time', sub: 'Paper: ~9.29s', colour: '#8b949e' },
+    { val: data.total,           label: 'Total Samples', sub: `${data.tp+data.fn} vuln + ${data.tn+data.fp} non-vuln`, colour: '#8b949e' },
+    { val: data.tp + data.tn,    label: 'Correct',    sub: `${data.fp+data.fn} incorrect`, colour: '#00d4aa' },
+  ];
+  const grid = document.getElementById('metrics-grid');
+  grid.innerHTML = metrics.map(m =>
+    `<div class="metric-card">
+      <div class="metric-val" style="color:${m.colour}">${m.val}</div>
+      <div class="metric-label">${m.label}</div>
+      <div class="metric-sub">${m.sub}</div>
+    </div>`
+  ).join('');
+
+  // Accuracy vs paper bar chart
+  new Chart(document.getElementById('accuracyChart'), {
+    type: 'bar',
+    data: {
+      labels: ['This project', 'Paper (LLM-EduAttackGraph)'],
+      datasets: [{
+        label: 'Accuracy %',
+        data: [data.accuracy, 98.89],
+        backgroundColor: ['rgba(0,212,170,.4)', 'rgba(79,195,247,.35)'],
+        borderColor: ['#00d4aa','#4fc3f7'],
+        borderWidth: 1, borderRadius: 6,
+      }]
+    },
+    options: {
+      responsive:true, maintainAspectRatio:false,
+      plugins: { legend:{display:false},
+        tooltip:{ callbacks:{ label: ctx => ` ${ctx.parsed.y.toFixed(2)}%` } } },
+      scales: {
+        x:{ ticks:{color:cTick}, grid:{color:cGrid} },
+        y:{ min:0, max:100, ticks:{color:cTick, callback:v=>v+'%'}, grid:{color:cGrid},
+            title:{display:true,text:'Accuracy (%)',color:cTick} }
+      }
+    }
+  });
+
+  // Fig-4a: vulnerability sample processing times (line chart)
+  const vTimes = data.vuln_times;
+  const avgV = data.vuln_avg_time;
+  new Chart(document.getElementById('vulnTimeChart'), {
+    type: 'line',
+    data: {
+      labels: vTimes.map((_,i) => i+1),
+      datasets: [
+        { label:'LLM Running Time', data:vTimes, borderColor:'#00d4aa', backgroundColor:'rgba(0,212,170,.1)',
+          tension:.3, pointRadius:3, pointBackgroundColor:'#00d4aa', fill:true },
+        { label:'Average', data:vTimes.map(()=>avgV), borderColor:'#ff7043',
+          borderDash:[5,5], pointRadius:0, tension:0 }
+      ]
+    },
+    options: { responsive:true, maintainAspectRatio:false,
+      plugins:{ legend:{ labels:{color:cTick,font:{size:10}} } },
+      scales:{
+        x:{ticks:{color:cTick},grid:{color:cGrid},title:{display:true,text:'Sample index',color:cTick}},
+        y:{ticks:{color:cTick,callback:v=>v+'s'},grid:{color:cGrid},beginAtZero:true,
+           title:{display:true,text:'Time (s)',color:cTick}}
+      }
+    }
+  });
+
+  // Fig-4b: non-vulnerability sample processing times
+  const nvTimes = data.non_vuln_times;
+  const avgNV = data.non_vuln_avg_time;
+  new Chart(document.getElementById('nonVulnTimeChart'), {
+    type: 'line',
+    data: {
+      labels: nvTimes.map((_,i) => i+1),
+      datasets: [
+        { label:'LLM Running Time', data:nvTimes, borderColor:'#4fc3f7', backgroundColor:'rgba(79,195,247,.1)',
+          tension:.3, pointRadius:3, pointBackgroundColor:'#4fc3f7', fill:true },
+        { label:'Average', data:nvTimes.map(()=>avgNV), borderColor:'#ff7043',
+          borderDash:[5,5], pointRadius:0, tension:0 }
+      ]
+    },
+    options: { responsive:true, maintainAspectRatio:false,
+      plugins:{ legend:{ labels:{color:cTick,font:{size:10}} } },
+      scales:{
+        x:{ticks:{color:cTick},grid:{color:cGrid},title:{display:true,text:'Sample index',color:cTick}},
+        y:{ticks:{color:cTick,callback:v=>v+'s'},grid:{color:cGrid},beginAtZero:true,
+           title:{display:true,text:'Time (s)',color:cTick}}
+      }
+    }
+  });
+
+  // Per-sample table
+  const tbody = document.getElementById('result-tbody');
+  tbody.innerHTML = data.results.map(r => `
+    <tr>
+      <td style="font-family:var(--mono);color:var(--text3)">${r.id}</td>
+      <td>${r.lang === 'zh' ? '🇨🇳 ZH' : '🇺🇸 EN'}</td>
+      <td>${r.category}</td>
+      <td style="color:${r.label?'#00d4aa':'#8b949e'}">${r.label ? 'Vuln' : 'Normal'}</td>
+      <td style="color:${r.predicted?'#ff7043':'#4fc3f7'}">${r.predicted ? 'Vuln' : 'Normal'}</td>
+      <td class="outcome-${r.outcome}">${r.outcome}</td>
+      <td style="font-family:var(--mono)">${r.top_similarity.toFixed(3)}</td>
+      <td style="color:var(--text3);max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${r.top_match}">${r.top_match}</td>
+      <td style="font-family:var(--mono)">${r.processing_time}</td>
+    </tr>
+  `).join('');
+}
+</script>
+{% endblock %}

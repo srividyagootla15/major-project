@@ -1,0 +1,1164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>VulnDetect Pro — AI-Powered Vulnerability Detection</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@300;400;500;600;700&family=Fira+Code:wght@300;400;500;700&family=Syne:wght@400;700;800&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg:    #060609;
+  --bg2:   #0a0a10;
+  --bg3:   #0f0f18;
+  --bg4:   #13131f;
+  --line:  #1a1a2e;
+  --line2: #22223a;
+  --line3: #2e2e50;
+
+  --g:     #0dff6e;   /* acid green */
+  --g2:    #00cc57;
+  --g3:    #a3ffca;
+  --g-dim: rgba(13,255,110,0.07);
+
+  --cy:    #00e5ff;
+  --cy2:   rgba(0,229,255,0.08);
+
+  --red:   #ff1a3c;
+  --red2:  rgba(255,26,60,0.1);
+  --ora:   #ff6b35;
+  --yel:   #ffd600;
+
+  --w:     #f0f0ff;
+  --w2:    #7a7a9a;
+  --w3:    #3a3a5a;
+
+  --mono:  'Fira Code', monospace;
+  --head:  'Chakra Petch', sans-serif;
+  --body:  'Syne', sans-serif;
+
+  --r:     0px;   /* sharp corners */
+}
+
+*, *::before, *::after { margin:0; padding:0; box-sizing:border-box; }
+html { scroll-behavior: smooth; }
+
+body {
+  background: var(--bg);
+  color: var(--w);
+  font-family: var(--body);
+  font-size: 15px;
+  line-height: 1.65;
+  overflow-x: hidden;
+  cursor: crosshair;
+}
+
+/* ── GRID OVERLAY ───────────────────────── */
+body::before {
+  content:'';
+  position:fixed; inset:0; z-index:0; pointer-events:none;
+  background-image:
+    linear-gradient(var(--line) 1px, transparent 1px),
+    linear-gradient(90deg, var(--line) 1px, transparent 1px);
+  background-size: 60px 60px;
+  opacity: 0.45;
+}
+
+/* SCANLINE */
+body::after {
+  content:'';
+  position:fixed; inset:0; z-index:0; pointer-events:none;
+  background: repeating-linear-gradient(
+    0deg,
+    transparent,
+    transparent 2px,
+    rgba(0,0,0,0.05) 2px,
+    rgba(0,0,0,0.05) 4px
+  );
+}
+
+* { position: relative; z-index:1; }
+body::before, body::after { z-index:0; }
+
+/* ── CUSTOM CURSOR ──────────────────────── */
+.cursor-ring {
+  width: 28px; height: 28px;
+  border: 1px solid var(--g);
+  border-radius: 50%;
+  position: fixed;
+  top: 0; left: 0;
+  pointer-events: none;
+  z-index: 9999;
+  transition: transform 0.08s ease, opacity 0.3s;
+  transform: translate(-50%,-50%);
+  mix-blend-mode: difference;
+}
+
+/* ── NAV ────────────────────────────────── */
+nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 2.5rem;
+  height: 64px;
+  background: rgba(6,6,9,0.95);
+  backdrop-filter: blur(20px);
+  border-bottom: 1px solid var(--line2);
+  position: sticky; top:0; z-index:900;
+}
+
+nav::after {
+  content:'';
+  position:absolute; bottom:0; left:0; right:0; height:1px;
+  background: linear-gradient(90deg, transparent 0%, var(--g) 40%, var(--cy) 60%, transparent 100%);
+  opacity: 0.35;
+}
+
+.nav-brand {
+  display:flex; align-items:center; gap:12px;
+  font-family: var(--head);
+  font-size: 1.05rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--w);
+  white-space: nowrap;
+  text-decoration: none;
+}
+
+.nav-shield {
+  width: 36px; height: 36px;
+  border: 1px solid rgba(13,255,110,0.4);
+  background: rgba(13,255,110,0.05);
+  display: flex; align-items:center; justify-content:center;
+  clip-path: polygon(50% 0%, 100% 20%, 100% 80%, 50% 100%, 0% 80%, 0% 20%);
+}
+
+.brand-v { color: var(--g); }
+.brand-d { color: var(--cy); }
+
+.nav-status {
+  display: flex; align-items:center; gap:8px;
+  font-family: var(--mono);
+  font-size: 0.6rem;
+  color: var(--g);
+  letter-spacing: 0.14em;
+  font-weight: 700;
+  padding: 5px 14px;
+  border: 1px solid rgba(13,255,110,0.2);
+  background: rgba(13,255,110,0.04);
+}
+
+.dot-live {
+  width: 6px; height: 6px;
+  background: var(--g);
+  border-radius: 50%;
+  animation: blink 1.6s step-end infinite;
+}
+@keyframes blink { 0%,100%{opacity:1} 50%{opacity:0} }
+
+.nav-links { display:flex; align-items:center; gap:4px; }
+
+.nb {
+  display: inline-flex; align-items:center; gap:7px;
+  padding: 7px 16px;
+  font-family: var(--head);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+  border: 1px solid var(--line2);
+  background: transparent;
+  color: var(--w2);
+  transition: all 0.18s;
+  clip-path: polygon(0 0, calc(100% - 6px) 0, 100% 6px, 100% 100%, 0 100%);
+}
+
+.nb:hover { color: var(--w); border-color: var(--line3); background: var(--bg3); }
+.nb-admin { color: var(--yel); border-color: rgba(255,214,0,0.3); }
+.nb-admin:hover { background:rgba(255,214,0,0.06); border-color:rgba(255,214,0,0.5); }
+.nb-user { color: var(--cy); border-color: rgba(0,229,255,0.3); }
+.nb-user:hover { background:rgba(0,229,255,0.06); border-color:rgba(0,229,255,0.5); }
+.nb-reg {
+  color: var(--bg);
+  background: var(--g);
+  border-color: var(--g);
+  font-weight: 700;
+}
+.nb-reg:hover { background: #00ff80; border-color: #00ff80; }
+
+/* ── HERO ───────────────────────────────── */
+.hero {
+  min-height: 92vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 7rem 2rem 5rem;
+  overflow: hidden;
+}
+
+/* corner brackets */
+.hero::before, .hero::after {
+  content:'';
+  position:absolute;
+  width:80px; height:80px;
+  pointer-events:none;
+}
+.hero::before {
+  top:2rem; left:2rem;
+  border-top: 2px solid var(--g);
+  border-left: 2px solid var(--g);
+  opacity:0.4;
+}
+.hero::after {
+  bottom:2rem; right:2rem;
+  border-bottom: 2px solid var(--g);
+  border-right: 2px solid var(--g);
+  opacity:0.4;
+}
+
+/* SCANNING LINE animation */
+.scan-line {
+  position:absolute; left:0; right:0; height:2px;
+  background: linear-gradient(90deg, transparent, var(--g), transparent);
+  animation: scanY 4s linear infinite;
+  opacity:0.3;
+  pointer-events:none;
+}
+@keyframes scanY {
+  0%   { top: 0%; opacity:0; }
+  5%   { opacity:0.3; }
+  95%  { opacity:0.3; }
+  100% { top: 100%; opacity:0; }
+}
+
+.hero-tag {
+  display: inline-flex; align-items:center; gap:10px;
+  font-family: var(--mono);
+  font-size: 0.65rem;
+  letter-spacing: 0.18em;
+  color: var(--g);
+  font-weight: 500;
+  margin-bottom: 2.5rem;
+  padding: 6px 20px;
+  border: 1px solid rgba(13,255,110,0.25);
+  background: rgba(13,255,110,0.04);
+  clip-path: polygon(10px 0%,100% 0%,calc(100% - 10px) 100%,0% 100%);
+}
+
+.hero h1 {
+  font-family: var(--head);
+  font-size: clamp(3rem, 8vw, 6rem);
+  font-weight: 700;
+  line-height: 0.95;
+  letter-spacing: -0.03em;
+  color: var(--w);
+  margin-bottom: 0.4rem;
+}
+
+.h1-line1 { display:block; }
+
+.h1-line2 {
+  display: block;
+  color: transparent;
+  -webkit-text-stroke: 1.5px var(--g);
+  text-stroke: 1.5px var(--g);
+  letter-spacing: 0.04em;
+  font-size: 0.85em;
+  animation: glitch 6s steps(1) infinite;
+}
+
+@keyframes glitch {
+  0%,95%,100% { text-shadow: none; transform: none; }
+  96% {
+    text-shadow: -3px 0 var(--red), 3px 0 var(--cy);
+    transform: translate(2px,0);
+  }
+  97% {
+    text-shadow: 3px 0 var(--red), -3px 0 var(--cy);
+    transform: translate(-2px,0);
+  }
+  98% { text-shadow: none; transform: none; }
+}
+
+.h1-line3 {
+  display: block;
+  font-size: 0.42em;
+  font-weight: 300;
+  letter-spacing: 0.6em;
+  color: var(--w3);
+  font-family: var(--mono);
+  margin-top: 0.6rem;
+}
+
+.hero-sub {
+  font-size: 1rem;
+  color: var(--w2);
+  max-width: 560px;
+  margin: 2rem auto 2.8rem;
+  line-height: 1.8;
+  font-weight: 400;
+}
+
+.hero-sub strong { color: var(--g3); font-weight: 600; }
+
+.h-cta {
+  display: flex; gap:12px;
+  justify-content: center;
+  flex-wrap: wrap;
+  margin-bottom: 3.5rem;
+}
+
+.btn {
+  display: inline-flex; align-items:center; gap:10px;
+  padding: 14px 32px;
+  font-family: var(--head);
+  font-size: 0.85rem;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  cursor: pointer;
+  border: none;
+  transition: all 0.22s;
+  clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 10px 100%, 0 calc(100% - 10px));
+}
+
+.btn-prime {
+  background: var(--g);
+  color: var(--bg);
+  box-shadow: 0 0 40px rgba(13,255,110,0.25);
+}
+.btn-prime:hover {
+  background: #2bff88;
+  box-shadow: 0 0 60px rgba(13,255,110,0.5);
+  transform: translateY(-2px);
+}
+
+.btn-sec {
+  background: transparent;
+  color: var(--cy);
+  border: 1px solid rgba(0,229,255,0.4);
+  box-shadow: inset 0 0 20px rgba(0,229,255,0.03);
+}
+.btn-sec:hover {
+  background: rgba(0,229,255,0.07);
+  border-color: var(--cy);
+}
+
+.trust-row {
+  display: flex; align-items:center;
+  justify-content:center; gap:24px;
+  flex-wrap: wrap;
+}
+.trust-item {
+  display: flex; align-items:center; gap:7px;
+  font-family: var(--mono);
+  font-size: 0.68rem;
+  color: var(--w3);
+  letter-spacing: 0.08em;
+}
+.trust-item::before {
+  content:'[✓]';
+  color: var(--g);
+  font-size: 0.7rem;
+}
+
+/* ── STATS BAND ─────────────────────────── */
+.stats-band {
+  border-top: 1px solid var(--line2);
+  border-bottom: 1px solid var(--line2);
+  background: var(--bg2);
+  display: grid;
+  grid-template-columns: repeat(5,1fr);
+  position: relative;
+  overflow: hidden;
+}
+.stats-band::before {
+  content:'';
+  position:absolute; top:0; left:0; right:0; height:1px;
+  background: linear-gradient(90deg, transparent, var(--g) 40%, var(--cy) 60%, transparent);
+  opacity:0.3;
+}
+
+.sc {
+  padding: 1.8rem 1rem;
+  text-align: center;
+  border-right: 1px solid var(--line2);
+}
+.sc:last-child { border-right:none; }
+
+.sv {
+  font-family: var(--head);
+  font-size: 2rem;
+  font-weight: 700;
+  line-height: 1;
+  margin-bottom: 6px;
+  letter-spacing: -0.02em;
+}
+.sl {
+  font-family: var(--mono);
+  font-size: 0.6rem;
+  color: var(--w3);
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+}
+
+/* ── SECTION BASE ───────────────────────── */
+.section {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 6rem 2.5rem;
+}
+
+.kicker {
+  font-family: var(--mono);
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--g);
+  margin-bottom: 10px;
+  display: flex; align-items:center; gap:10px;
+}
+.kicker::before { content:'//'; opacity:0.5; }
+
+.sh {
+  font-family: var(--head);
+  font-size: clamp(1.6rem, 3.5vw, 2.6rem);
+  font-weight: 700;
+  color: var(--w);
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+  margin-bottom: 12px;
+}
+
+.ss {
+  font-size: 0.95rem;
+  color: var(--w2);
+  max-width: 520px;
+  line-height: 1.8;
+  margin-bottom: 3rem;
+}
+
+/* ── BENTO GRID ─────────────────────────── */
+.bento {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 1px;
+  background: var(--line2);
+  border: 1px solid var(--line2);
+}
+
+.bc {
+  background: var(--bg2);
+  padding: 2rem 1.8rem;
+  transition: background 0.22s;
+  position: relative;
+  overflow: hidden;
+}
+
+.bc::before {
+  content:'';
+  position:absolute;
+  top:0; left:0; right:0; height:2px;
+  background: transparent;
+  transition: background 0.22s;
+}
+
+.bc:hover { background: var(--bg3); }
+.bc:hover::before { background: var(--g); }
+
+.bc.s2 { grid-column: span 2; }
+.bc.s3 { grid-column: span 3; }
+.bc.s4 { grid-column: span 4; }
+.bc.s6 { grid-column: span 6; }
+
+.bc-accent { border-top: 2px solid var(--g); }
+.bc-accent-cy { border-top: 2px solid var(--cy); }
+.bc-accent-red { border-top: 2px solid var(--red); }
+.bc-accent-yel { border-top: 2px solid var(--yel); }
+
+.ci {
+  width: 42px; height: 42px;
+  display: flex; align-items:center; justify-content:center;
+  margin-bottom: 1.1rem;
+  border: 1px solid var(--line3);
+  background: var(--bg3);
+  flex-shrink: 0;
+  clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 0 100%);
+}
+
+.bc h3 {
+  font-family: var(--head);
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--w);
+  margin-bottom: 8px;
+  letter-spacing: 0.03em;
+}
+.bc p {
+  font-size: 0.82rem;
+  color: var(--w2);
+  line-height: 1.7;
+}
+
+/* TERMINAL BLOCK */
+.term {
+  background: #020204;
+  border: 1px solid var(--line2);
+  padding: 1rem 1.2rem;
+  font-family: var(--mono);
+  font-size: 0.72rem;
+  line-height: 2;
+  margin-top: 1.2rem;
+  position: relative;
+}
+.term::before {
+  content:'TERMINAL';
+  position:absolute; top:-1px; right:12px;
+  font-size:0.55rem; letter-spacing:0.15em;
+  color:var(--w3);
+  background:var(--bg2);
+  padding:0 6px;
+}
+.tg { color: var(--g); }
+.tw { color: #d0d0e8; }
+.tr { color: var(--red); }
+.ty { color: var(--yel); }
+.tc { color: var(--cy); }
+.td { color: var(--w3); }
+
+.feat-cols { display:flex; align-items:flex-start; gap:2rem; }
+
+.feat-list {
+  list-style: none;
+  margin-top: 1.2rem;
+  display: flex; flex-direction:column; gap:7px;
+}
+.feat-list li {
+  font-size: 0.8rem;
+  color: var(--w2);
+  font-family: var(--mono);
+  display: flex; align-items:center; gap:10px;
+}
+.feat-list li::before {
+  content:'›';
+  color: var(--g);
+  font-size: 1.1rem;
+  line-height: 1;
+}
+
+/* ── SEVERITY ────────────────────────────── */
+.sev-wrap {
+  background: var(--bg2);
+  border-top: 1px solid var(--line2);
+  border-bottom: 1px solid var(--line2);
+}
+
+.sev-grid {
+  display: grid;
+  grid-template-columns: repeat(4,1fr);
+  gap: 1px;
+  background: var(--line2);
+  border: 1px solid var(--line2);
+}
+
+.scard {
+  background: var(--bg2);
+  padding: 2.2rem 1.8rem;
+  transition: background 0.2s;
+  position: relative;
+  overflow: hidden;
+}
+.scard:hover { background: var(--bg3); }
+
+.scard::after {
+  content: attr(data-lvl);
+  position: absolute;
+  bottom: -10px; right: -4px;
+  font-family: var(--head);
+  font-size: 5.5rem;
+  font-weight: 700;
+  line-height: 1;
+  opacity: 0.04;
+  letter-spacing: -0.04em;
+  pointer-events: none;
+}
+
+.sbar { height: 3px; margin-bottom: 1.8rem; }
+.sbar.cr { background: var(--red); box-shadow: 0 0 12px var(--red); }
+.sbar.hi { background: var(--ora); box-shadow: 0 0 12px var(--ora); }
+.sbar.md { background: var(--yel); box-shadow: 0 0 12px var(--yel); }
+.sbar.lo { background: var(--g);   box-shadow: 0 0 12px var(--g); }
+
+.sbadge {
+  display: inline-block;
+  font-family: var(--mono);
+  font-size: 0.58rem;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  padding: 3px 10px;
+  margin-bottom: 1rem;
+  border: 1px solid;
+}
+
+.sbadge.cr { color:var(--red);  border-color:rgba(255,26,60,0.4);  background:rgba(255,26,60,0.08); }
+.sbadge.hi { color:var(--ora);  border-color:rgba(255,107,53,0.4); background:rgba(255,107,53,0.08); }
+.sbadge.md { color:var(--yel);  border-color:rgba(255,214,0,0.4);  background:rgba(255,214,0,0.08); }
+.sbadge.lo { color:var(--g);    border-color:rgba(13,255,110,0.35);background:rgba(13,255,110,0.06); }
+
+.scard h3 {
+  font-family: var(--head);
+  font-size: 0.97rem;
+  font-weight: 600;
+  color: var(--w);
+  margin-bottom: 6px;
+  letter-spacing: 0.03em;
+}
+.scard p {
+  font-size: 0.8rem;
+  color: var(--w2);
+  line-height: 1.65;
+  margin-bottom: 1.2rem;
+}
+
+.sex { list-style:none; display:flex; flex-direction:column; gap:5px; }
+.sex li {
+  font-family: var(--mono);
+  font-size: 0.72rem;
+  color: var(--w3);
+  display: flex; align-items:center; gap:8px;
+}
+
+/* ── HOW IT WORKS ────────────────────────── */
+.how-grid {
+  display: grid;
+  grid-template-columns: repeat(4,1fr);
+  gap: 1px;
+  background: var(--line2);
+  border: 1px solid var(--line2);
+  margin-top: 2.5rem;
+}
+
+.hstep {
+  background: var(--bg2);
+  padding: 2.4rem 1.8rem;
+  transition: background 0.2s;
+  position: relative;
+}
+.hstep:hover { background: var(--bg3); }
+
+.hnum {
+  font-family: var(--head);
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  color: var(--g);
+  margin-bottom: 1.4rem;
+  display: flex; align-items:center; gap:10px;
+}
+.hnum::before { content:''; flex:1; height:1px; background:var(--line3); max-width:24px; }
+.hnum::after  { content:''; flex:1; height:1px; background:linear-gradient(90deg,var(--g),transparent); }
+
+.hstep h4 {
+  font-family: var(--head);
+  font-size: 1.02rem;
+  font-weight: 600;
+  color: var(--w);
+  margin-bottom: 10px;
+  letter-spacing: 0.02em;
+}
+.hstep p {
+  font-size: 0.81rem;
+  color: var(--w2);
+  line-height: 1.68;
+}
+
+/* ── CTA ─────────────────────────────────── */
+.cta-section {
+  padding: 7rem 2rem;
+  text-align: center;
+  overflow: hidden;
+}
+
+.cta-inner {
+  max-width: 700px;
+  margin: 0 auto;
+  border: 1px solid var(--line2);
+  padding: 5rem 4rem;
+  position: relative;
+  background: var(--bg2);
+}
+
+.cta-inner::before, .cta-inner::after {
+  content:'';
+  position:absolute;
+  width:30px; height:30px;
+}
+.cta-inner::before { top:-1px; left:-1px; border-top:2px solid var(--g); border-left:2px solid var(--g); }
+.cta-inner::after  { bottom:-1px; right:-1px; border-bottom:2px solid var(--g); border-right:2px solid var(--g); }
+
+.cta-inner .sh { text-align:center; max-width:none; margin-bottom:12px; }
+.cta-inner .ss { text-align:center; max-width:none; }
+
+.cta-btns {
+  display:flex; gap:12px;
+  justify-content:center; flex-wrap:wrap;
+  margin-bottom:2.5rem;
+}
+
+.tech-row {
+  display:flex; align-items:center;
+  justify-content:center; gap:6px;
+  flex-wrap:wrap;
+}
+
+.ttag {
+  background: var(--bg3);
+  border: 1px solid var(--line2);
+  color: var(--w3);
+  font-family: var(--mono);
+  font-size: 0.66rem;
+  padding: 4px 10px;
+  letter-spacing: 0.08em;
+}
+
+/* ── FOOTER ──────────────────────────────── */
+footer {
+  background: var(--bg2);
+  border-top: 1px solid var(--line2);
+  padding: 1.8rem 2.5rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  position: relative;
+}
+footer::before {
+  content:'';
+  position:absolute; top:0; left:0; right:0; height:1px;
+  background: linear-gradient(90deg, transparent, var(--g) 40%, var(--cy) 60%, transparent);
+  opacity:0.25;
+}
+
+.fbrand {
+  font-family: var(--head);
+  font-size: 0.95rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--g);
+}
+.fmid { font-family:var(--mono); font-size:0.65rem; color:var(--w3); letter-spacing:0.08em; }
+.flinks { display:flex; gap:20px; }
+.flinks a { font-size:0.75rem; color:var(--w3); font-family:var(--mono); transition:color 0.15s; letter-spacing:0.08em; }
+.flinks a:hover { color:var(--g); }
+
+/* ── RESPONSIVE ──────────────────────────── */
+@media(max-width:1024px){
+  .bc.s4,.bc.s3{grid-column:span 3;}
+  .bc.s2{grid-column:span 3;}
+  .feat-cols{flex-direction:column;}
+}
+@media(max-width:768px){
+  .bento{grid-template-columns:1fr;}
+  .bc.s2,.bc.s3,.bc.s4{grid-column:span 1;}
+  .sev-grid{grid-template-columns:1fr 1fr;}
+  .how-grid{grid-template-columns:1fr 1fr;}
+  .stats-band{grid-template-columns:repeat(3,1fr);}
+  .section{padding-left:1.2rem;padding-right:1.2rem;}
+  .cta-inner{padding:3rem 1.5rem;}
+  footer{flex-direction:column;}
+  nav{padding:0 1rem;}
+  .nb span{display:none;}
+}
+@media(max-width:540px){
+  .sev-grid,.how-grid{grid-template-columns:1fr;}
+  .stats-band{grid-template-columns:1fr 1fr;}
+  .hero h1{font-size:2.8rem;}
+}
+</style>
+</head>
+<body>
+
+<div class="cursor-ring" id="cursor"></div>
+
+<!-- ─── NAV ─────────────────────────────────────── -->
+<nav>
+  <a href="#" class="nav-brand">
+    <div class="nav-shield">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#0dff6e" stroke-width="2.5">
+        <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+      </svg>
+    </div>
+    <span><span class="brand-v">VULN</span><span class="brand-d">DETECT</span> PRO</span>
+  </a>
+
+  <div class="nav-links">
+    <a href="{% url 'home' %}">
+    <button class="nb">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+            <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>
+        </svg>
+        <span>HOME</span>
+    </button>
+    </a>
+    <!-- ADMIN -->
+<a href="{% url 'admin_login' %}" class="nb nb-admin">
+    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+        <rect x="3" y="3" width="7" height="7"/>
+        <rect x="14" y="3" width="7" height="7"/>
+        <rect x="14" y="14" width="7" height="7"/>
+        <rect x="3" y="14" width="7" height="7"/>
+    </svg>
+    <span>ADMIN</span>
+</a>
+
+<!-- LOGIN -->
+<a href="{% url 'user_login' %}" class="nb nb-user">
+    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+        <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
+        <circle cx="12" cy="7" r="4"/>
+    </svg>
+    <span>LOGIN</span>
+</a>
+
+<!-- REGISTER -->
+<a href="{% url 'register' %}" class="nb nb-reg">
+    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+        <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/>
+        <circle cx="9" cy="7" r="4"/>
+        <line x1="19" y1="8" x2="19" y2="14"/>
+        <line x1="22" y1="11" x2="16" y2="11"/>
+    </svg>
+    <span>REGISTER</span>
+</a>
+
+  <div class="nav-status">
+    <span class="dot-live"></span>
+    SYSTEMS ONLINE
+  </div>
+</nav>
+
+<!-- ─── HERO ──────────────────────────────────────── -->
+<section class="hero">
+  <div class="scan-line"></div>
+
+  <div class="hero-tag">
+    <span class="dot-live"></span>
+    GEMINI&nbsp;AI&nbsp;&nbsp;·&nbsp;&nbsp;RAG&nbsp;&nbsp;·&nbsp;&nbsp;FAISS&nbsp;&nbsp;·&nbsp;&nbsp;OWASP TOP 10
+  </div>
+
+  <h1>
+    <span class="h1-line1">WEBSITE</span>
+    <span class="h1-line2">VULNERABILITY</span>
+    <span class="h1-line3">DETECTION &nbsp;&nbsp; SYSTEM</span>
+  </h1>
+
+  <p class="hero-sub">
+    Uncover hidden security flaws in your web applications with <strong>AI-driven deep scanning</strong>,
+    real-time threat intelligence, and guided remediation in seconds.
+  </p>
+
+  <div class="h-cta">
+    <a href="{% url 'register' %}" class="nb nb-reg">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+      INITIATE SCAN
+    </a>
+    <button class="btn btn-sec">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+      VIEW REPORTS
+    </a>
+    
+  </div>
+
+  <div class="trust-row">
+    <div class="trust-item">OWASP TOP 10</div>
+    <div class="trust-item">CVSS 3.1</div>
+    <div class="trust-item">ZERO SETUP</div>
+    <div class="trust-item">PDF REPORTS</div>
+    <div class="trust-item">AI CHATBOT</div>
+  </div>
+</section>
+
+<!-- ─── STATS ──────────────────────────────────────── -->
+<div class="stats-band">
+  <div class="sc"><div class="sv" style="color:var(--red)">2,840+</div><div class="sl">CVEs Tracked</div></div>
+  <div class="sc"><div class="sv" style="color:var(--g)">98.7%</div><div class="sl">Detection Rate</div></div>
+  <div class="sc"><div class="sv" style="color:var(--cy)">~28s</div><div class="sl">Avg Scan Time</div></div>
+  <div class="sc"><div class="sv" style="color:var(--yel)">100+</div><div class="sl">Vuln Categories</div></div>
+  <div class="sc"><div class="sv" style="color:var(--g)">OWASP</div><div class="sl">Full Coverage</div></div>
+</div>
+
+<!-- ─── FEATURES ──────────────────────────────────── -->
+<div class="section">
+  <div class="kicker">Core Capabilities</div>
+  <h2 class="sh">Everything your security team needs</h2>
+  <p class="ss">From automated detection to AI-guided fixes — complete vulnerability intelligence in a single platform.</p>
+
+  <div class="bento">
+
+    <!-- BIG CARD: Automated Scan + Terminal -->
+    <div class="bc s4 bc-accent">
+      <div class="feat-cols">
+        <div style="flex:1">
+          <div class="ci"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--g)" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg></div>
+          <h3>Automated Deep Scan</h3>
+          <p>Multi-vector probing across SQL injection, XSS, CSRF, auth flaws, SSRF, path traversal, open redirects, and 90+ attack patterns in a single run.</p>
+          <ul class="feat-list">
+            <li>Passive + active reconnaissance</li>
+            <li>Header &amp; cookie analysis</li>
+            <li>JavaScript source inspection</li>
+            <li>Third-party dependency checks</li>
+          </ul>
+        </div>
+        <div style="flex:1.1">
+          <div class="term">
+            <div><span class="tg">$</span> <span class="tw">vulndetect --target https://site.com</span></div>
+            <div class="td">──────────────────────────────</div>
+            <div><span class="tg">✓</span> <span class="tw">Crawling 847 endpoints...</span></div>
+            <div><span class="ty">!</span> <span class="tw">SQLi detected <span class="td">→</span> /api/search</span></div>
+            <div><span class="tr">✗</span> <span class="tw">CRITICAL: auth bypass /admin</span></div>
+            <div><span class="ty">!</span> <span class="tw">XSS reflected <span class="td">→</span> /comments</span></div>
+            <div><span class="tg">✓</span> <span class="tw">14 findings — generating report</span></div>
+            <div class="td">──────────────────────────────</div>
+            <div><span class="tc">→</span> <span class="tw">Sending to Gemini AI...</span></div>
+            <div><span class="tg">■</span> <span class="td">_</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- CVSS -->
+    <div class="bc s2 bc-accent-red">
+      <div class="ci"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--red)" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg></div>
+      <h3>CVSS Risk Scoring</h3>
+      <p>CVSS 3.1-aligned scores with contextual exploitability, impact, and priority ranking so you always know what to fix first.</p>
+    </div>
+
+    <!-- Gemini AI -->
+    <div class="bc s2 bc-accent-cy">
+      <div class="ci"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--cy)" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 1v4M12 19v4M4.22 4.22l2.83 2.83M16.95 16.95l2.83 2.83M1 12h4M19 12h4M4.22 19.78l2.83-2.83M16.95 7.05l2.83-2.83"/></svg></div>
+      <h3>Gemini AI + RAG</h3>
+      <p>Findings enriched by Gemini via FAISS-indexed threat intel. Context-aware remediation, not just pattern matching.</p>
+    </div>
+
+    <!-- Real-Time -->
+    <div class="bc s2 bc-accent">
+      <div class="ci"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--g)" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg></div>
+      <h3>Real-Time Monitoring</h3>
+      <p>Continuous passive surveillance with instant alerts on newly exposed attack surfaces and emerging CVEs.</p>
+    </div>
+
+    <!-- AI Chatbot - highlighted -->
+    <div class="bc s2" style="border-top:2px solid var(--g);background:rgba(13,255,110,0.03);">
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:1rem;">
+        <div class="ci" style="border-color:rgba(13,255,110,0.5);background:rgba(13,255,110,0.08);margin-bottom:0;">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--g)" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+        </div>
+        <span style="font-family:var(--mono);font-size:0.55rem;font-weight:700;letter-spacing:0.14em;color:var(--g);border:1px solid rgba(13,255,110,0.35);padding:3px 8px;">BUILT-IN</span>
+      </div>
+      <h3>AI Chatbot Assistant</h3>
+      <p>Available in the <strong style="color:var(--g3)">Results Page</strong> — ask about any finding, get fix code, understand CVSS without leaving your report.</p>
+    </div>
+
+    <!-- PDF Reports -->
+    <div class="bc s2 bc-accent-yel">
+      <div class="ci"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--yel)" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/></svg></div>
+      <h3>Executive PDF Reports</h3>
+      <p>Auto-generated with executive summaries, evidence, technical details, fix priorities, and compliance mapping.</p>
+    </div>
+
+    <!-- Scan History -->
+    <div class="bc s2 bc-accent-cy">
+      <div class="ci"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--cy)" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg></div>
+      <h3>Scan History &amp; Diff</h3>
+      <p>Track security posture over time. Compare scans to see what was fixed and what new threats emerged.</p>
+    </div>
+
+  </div>
+</div>
+
+<!-- ─── SEVERITY ──────────────────────────────────── -->
+<div class="sev-wrap">
+  <div class="section">
+    <div class="kicker">Threat Classification</div>
+    <h2 class="sh">Four severity levels. Zero ambiguity.</h2>
+    <p class="ss">Every vulnerability precisely classified so your team has a clear, prioritized action plan from day one.</p>
+    <div class="sev-grid">
+      <div class="scard" data-lvl="CRIT">
+        <div class="sbar cr"></div>
+        <div class="sbadge cr">CRITICAL</div>
+        <h3>System Compromise</h3>
+        <p>Full takeover potential. Emergency patching required immediately.</p>
+        <ul class="sex">
+          <li><span style="color:var(--red)">›</span>&nbsp;Remote Code Execution</li>
+          <li><span style="color:var(--red)">›</span>&nbsp;Authentication Bypass</li>
+          <li><span style="color:var(--red)">›</span>&nbsp;Deserialization Flaws</li>
+        </ul>
+      </div>
+      <div class="scard" data-lvl="HIGH">
+        <div class="sbar hi"></div>
+        <div class="sbadge hi">HIGH</div>
+        <h3>Data Exposure Risk</h3>
+        <p>Significant data loss or privilege escalation. Patch within 48 hours.</p>
+        <ul class="sex">
+          <li><span style="color:var(--ora)">›</span>&nbsp;SQL Injection</li>
+          <li><span style="color:var(--ora)">›</span>&nbsp;IDOR / Broken Access</li>
+          <li><span style="color:var(--ora)">›</span>&nbsp;XXE Injection</li>
+        </ul>
+      </div>
+      <div class="scard" data-lvl="MED">
+        <div class="sbar md"></div>
+        <div class="sbadge md">MEDIUM</div>
+        <h3>Session &amp; User Risk</h3>
+        <p>User-targeted attacks or session compromise. Fix in next sprint.</p>
+        <ul class="sex">
+          <li><span style="color:var(--yel)">›</span>&nbsp;Reflected XSS</li>
+          <li><span style="color:var(--yel)">›</span>&nbsp;CSRF Vulnerabilities</li>
+          <li><span style="color:var(--yel)">›</span>&nbsp;Open Redirects</li>
+        </ul>
+      </div>
+      <div class="scard" data-lvl="LOW">
+        <div class="sbar lo"></div>
+        <div class="sbadge lo">LOW</div>
+        <h3>Info &amp; Misconfiguration</h3>
+        <p>Minor exposure or best-practice violations. Address in maintenance.</p>
+        <ul class="sex">
+          <li><span style="color:var(--g)">›</span>&nbsp;Missing Security Headers</li>
+          <li><span style="color:var(--g)">›</span>&nbsp;Information Disclosure</li>
+          <li><span style="color:var(--g)">›</span>&nbsp;Outdated TLS Versions</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ─── HOW IT WORKS ──────────────────────────────── -->
+<div class="section">
+  <div class="kicker">Workflow</div>
+  <h2 class="sh">From URL to full report in 4 steps</h2>
+  <p class="ss">A streamlined pipeline: target input to AI-enriched, actionable findings in under a minute.</p>
+  <div class="how-grid">
+    <div class="hstep">
+      <div class="hnum">STEP 01</div>
+      <h4>Submit Target</h4>
+      <p>Enter your URL or domain. Configure scan depth, auth tokens, and exclusion rules.</p>
+    </div>
+    <div class="hstep">
+      <div class="hnum">STEP 02</div>
+      <h4>Deep Scan</h4>
+      <p>Multi-vector automated probing across 100+ vulnerability categories and CVE patterns.</p>
+    </div>
+    <div class="hstep">
+      <div class="hnum">STEP 03</div>
+      <h4>AI Enrichment</h4>
+      <p>Gemini AI + FAISS RAG contextualizes each finding with threat intel and fix guidance.</p>
+    </div>
+    <div class="hstep">
+      <div class="hnum">STEP 04</div>
+      <h4>Act on Results</h4>
+      <p>Receive a prioritized report and use the built-in AI chatbot to understand every finding.</p>
+    </div>
+  </div>
+</div>
+
+<!-- ─── CTA ───────────────────────────────────────── -->
+<section class="cta-section">
+  <div class="cta-inner">
+    <div class="kicker" style="justify-content:center">Get Started</div>
+    <h2 class="sh" style="text-align:center;margin-bottom:12px">Uncover every vulnerability<br>before attackers do</h2>
+    <p class="ss" style="text-align:center;max-width:420px;margin-left:auto;margin-right:auto;">
+      One URL. Thirty seconds. A complete AI-powered security report with actionable fixes.
+    </p>
+    <div class="cta-btns">
+      <button class="btn btn-prime" style="font-size:0.88rem;padding:16px 38px;">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+        LAUNCH SCANNER
+      </button>
+      <button class="btn btn-sec" style="font-size:0.88rem;padding:16px 38px;">VIEW SCAN HISTORY</button>
+    </div>
+    <div class="tech-row">
+      <span class="ttag">DJANGO</span>
+      <span class="ttag">GEMINI AI</span>
+      <span class="ttag">RAG</span>
+      <span class="ttag">FAISS</span>
+      <span class="ttag">OWASP TOP 10</span>
+      <span class="ttag">CVSS 3.1</span>
+      <span class="ttag">PYTHON</span>
+      <span class="ttag">REST API</span>
+    </div>
+  </div>
+</section>
+
+<!-- ─── FOOTER ────────────────────────────────────── -->
+<footer>
+  <div class="fbrand">VULNDETECT PRO</div>
+  <div class="fmid">// AI-Powered Website Vulnerability Detection</div>
+  <div class="flinks">
+    <a href="#">docs</a>
+    <a href="#">api</a>
+    <a href="#">privacy</a>
+    <a href="#">contact</a>
+  </div>
+</footer>
+
+<script>
+/* ── Custom Cursor ─────────────────── */
+const ring = document.getElementById('cursor');
+let mx=0, my=0, rx=0, ry=0;
+document.addEventListener('mousemove', e => { mx=e.clientX; my=e.clientY; });
+(function animCursor(){
+  rx += (mx-rx)*0.14; ry += (my-ry)*0.14;
+  ring.style.left = rx+'px';
+  ring.style.top  = ry+'px';
+  requestAnimationFrame(animCursor);
+})();
+
+/* ── Counter Animation ─────────────── */
+function animCount(el, end, suffix=''){
+  const isFloat = end.toString().includes('.');
+  const num = parseFloat(end);
+  const dur = 1600;
+  const start = performance.now();
+  (function tick(now){
+    const p = Math.min((now-start)/dur, 1);
+    const ease = 1-Math.pow(1-p,3);
+    const cur = num * ease;
+    el.textContent = (isFloat ? cur.toFixed(1) : Math.floor(cur)) + suffix;
+    if(p < 1) requestAnimationFrame(tick);
+    else el.textContent = end + suffix;
+  })(start);
+}
+
+const obs = new IntersectionObserver(entries => {
+  entries.forEach(en => {
+    if(en.isIntersecting){
+      const el = en.target;
+      const raw = el.dataset.val;
+      const suf = el.dataset.suf || '';
+      animCount(el, raw, suf);
+      obs.unobserve(el);
+    }
+  });
+}, { threshold:0.5 });
+
+document.querySelectorAll('.sv[data-val]').forEach(el => obs.observe(el));
+
+/* ── Hover glow on bento cards ─────── */
+document.querySelectorAll('.bc, .scard, .hstep').forEach(card => {
+  card.addEventListener('mousemove', e => {
+    const r = card.getBoundingClientRect();
+    const x = ((e.clientX - r.left)/r.width)*100;
+    const y = ((e.clientY - r.top)/r.height)*100;
+    card.style.setProperty('--mx', x+'%');
+    card.style.setProperty('--my', y+'%');
+  });
+});
+</script>
+
+</body>
+</html>
